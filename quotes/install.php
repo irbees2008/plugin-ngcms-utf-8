@@ -93,12 +93,14 @@ function plugin_quotes_install($action)
                 return false;
             }
 
-            $charsetResult = $mysql->query('ALTER TABLE ' . prefix . '_quotes CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
-            if ($charsetResult === null || $charsetResult === false) {
-                quotes_log('install_charset_migration_failed');
-                return false;
+            if ($mysql->getDbType() !== 'sqlite') {
+                $charsetResult = $mysql->query('ALTER TABLE ' . prefix . '_quotes CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+                if ($charsetResult === null || $charsetResult === false) {
+                    quotes_log('install_charset_migration_failed');
+                    return false;
+                }
+                quotes_log('install_charset_migration_completed', ['charset' => 'utf8mb4']);
             }
-            quotes_log('install_charset_migration_completed', ['charset' => 'utf8mb4']);
             plugin_mark_installed('quotes');
 
             // Now we need to set some default params

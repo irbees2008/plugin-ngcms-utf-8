@@ -262,6 +262,7 @@ function uprofile_editForm($ajaxMode = false)
 			'php_self'    => $PHP_SELF,
 			'flags'       => array(
 				'hasAvatar' => $config['use_avatars'] && $userAvatar[0],
+				'hasUploadedAvatar' => $config['use_avatars'] && !empty($urow['avatar']),
 			),
 		),
 		'flags'               => array(
@@ -285,7 +286,7 @@ function uprofile_editForm($ajaxMode = false)
 		'{about}'                => '{{ user.info }}',
 		'{about_sizelimit_text}' => '{{ info_sizelimit_text }}',
 		'{about_sizelimit}'      => '{{ info_sizelimit }}',
-		'{avatar}'               => '{% if (flags.avatarAllowed) %}<input type="file" name="newavatar" size="40" /><br />{% if (user.flags.hasAvatar) %}<img src="{{ user.avatar }}" style="margin: 5px; border: 0px; alt=""/><br/><input type="checkbox" name="delavatar" id="delavatar" class="check" />&nbsp;<label for="delavatar">{{ lang.uprofile[\'delete\'] }}</label>{% endif %}{% else %}{{ lang.uprofile[\'avatars_denied\'] }}{% endif %}',
+		'{avatar}'               => '{% if (flags.avatarAllowed) %}{% if (user.flags.hasAvatar) %}<img src="{{ user.avatar }}" style="margin: 5px; border: 0px;" alt=""/><br/>{% endif %}{% if (user.flags.hasUploadedAvatar) %}<input type="checkbox" name="delavatar" id="delavatar" class="check" />&nbsp;<label for="delavatar">{{ lang.uprofile[\'delete\'] }}</label>{% else %}<input type="file" name="newavatar" size="40" />{% endif %}{% else %}{{ lang.uprofile[\'avatars_denied\'] }}{% endif %}',
 		'{form_action}'          => '{{ form_action }}',
 		'{token}'                => '{{ token }}',
 		'{tpl_url}'              => '{{ tpl_url }}',
@@ -335,16 +336,30 @@ function uprofile_editApply()
 			return;
 		}
 	}
-	// Delete avatar if requested
-	if ($_REQUEST['delavatar']) {
-		uprofile_manageDelete('avatar', $currentUser['id']);
-	} else {
-		$avatar = $currentUser['avatar'];
+	$avatar = $currentUser['avatar'];
+	$deleteAvatar = isset($_POST['delavatar']) && !is_array($_POST['delavatar']) && (string)$_POST['delavatar'] !== '';
+	$newAvatarName = isset($_FILES['newavatar']['name']) && is_string($_FILES['newavatar']['name'])
+		? $_FILES['newavatar']['name']
+		: '';
+	if ($deleteAvatar && $newAvatarName !== '') {
+		msg(array("type" => "error", "text" => $lang['uprofile']['msge_avatar_upload_after_delete']));
+		return;
+	}
+	if (!empty($currentUser['avatar']) && $newAvatarName !== '' && !$deleteAvatar) {
+		msg(array("type" => "error", "text" => $lang['uprofile']['msge_avatar_upload_after_delete']));
+		return;
+	}
+	if ($deleteAvatar) {
+		if (!uprofile_manageDelete('avatar', $currentUser['id'])) {
+			return;
+		}
+		$avatar = '';
 	}
 	// UPLOAD AVATAR
-	if ($_FILES['newavatar']['name']) {
-		// Delete an avatar if user already has it
-		uprofile_manageDelete('avatar', $currentUser['id']);
+	if ($newAvatarName !== '') {
+		if (!uprofile_manageDelete('avatar', $currentUser['id'])) {
+			return;
+		}
 		$fmanage = new file_managment();
 		$imanage = new image_managment();
 		$up = $fmanage->file_upload(array('type' => 'avatar', 'http_var' => 'newavatar', 'replace' => 1, 'manualfile' => $currentUser['id'] . '.' . strtolower($_FILES['newavatar']['name'])));
@@ -403,7 +418,7 @@ function uprofile_editApply()
 }
 function uprofile_manageDelete($type, $userID)
 {
-	global $mysql, $userROW;
+	global $mysql, $userROW, $config, $lang;
 	// Load required library
 	@include_once root . 'includes/classes/upload.class.php';
 	$localUpdate = 0;
@@ -419,14 +434,34 @@ function uprofile_manageDelete($type, $userID)
 	if (is_array($imageRow = $mysql->record("select * from " . prefix . "_images where owner_id = " . $userID . " and category = " . ($type == 'avatar' ? 1 : 2)))) {
 		// Info was found in SQL table
 		$fmanager = new file_managment();
-		$fmanager->file_delete(array('type' => $type, 'id' => $imageRow['id']));
-		//unlink(avatars_dir.$imageRow['name']);
-	} else if ($uRow[$type]) {
-		// Try to delete all avatars of this user
-		@unlink($avatar_dir . $uRow['id'] . '.*');
+		if (!$fmanager->file_delete(array('type' => $type, 'id' => $imageRow['id']))) {
+			return false;
+		}
+	} elseif ($type === 'avatar' && !empty($uRow[$type])) {
+		$avatarDirectory = get_item_dir('avatar');
+		$storedFilename = (string)$uRow[$type];
+		if (!is_string($avatarDirectory) || $avatarDirectory === ''
+			|| basename($storedFilename) !== $storedFilename
+			|| !preg_match('/^[A-Za-z0-9._-]+$/', $storedFilename)
+			|| $storedFilename === '.' || $storedFilename === '..') {
+			msg(array("type" => "error", "text" => $lang['uprofile']['msge_avatar_delete']));
+			return false;
+		}
+		$filenames = array($storedFilename);
+		if (preg_match('/^' . preg_quote((string)$userID, '/') . '\\./', $storedFilename)) {
+			$filenames[] = $userID . '.' . $storedFilename;
+		}
+		foreach (array_unique($filenames) as $filename) {
+			$avatarPath = rtrim($avatarDirectory, '/\\') . DIRECTORY_SEPARATOR . $filename;
+			if (is_file($avatarPath) && !@unlink($avatarPath)) {
+				msg(array("type" => "error", "text" => $lang['uprofile']['msge_avatar_delete']));
+				return false;
+			}
+		}
 	}
 	$mysql->query("update " . uprefix . "_users set avatar = '' where id = " . $userID);
 	if ($localUpdate) $userROW[$type] = '';
+	return true;
 }
 function uprofile_rpc_manage($params)
 {

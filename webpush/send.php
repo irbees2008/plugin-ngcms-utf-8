@@ -25,7 +25,7 @@ $root = dirname(__DIR__, 3);
 function webpush_log($message, $level = 'info')
 {
     global $root;
-    $logDir = $root . '/engine/plugins/webpush/logs';
+    $logDir = $root . '/engine/cache/logs';
     if (!is_dir($logDir)) {
         @mkdir($logDir, 0755, true);
     }
@@ -33,7 +33,9 @@ function webpush_log($message, $level = 'info')
     $timestamp = date('Y-m-d H:i:s');
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
     $entry = "[$timestamp] [$level] $message | IP: $ip\n";
-    @file_put_contents($logFile, $entry, FILE_APPEND | LOCK_EX);
+    if (file_put_contents($logFile, $entry, FILE_APPEND | LOCK_EX) === false) {
+        error_log('WebPush: unable to write log ' . $logFile);
+    }
 }
 
 // Подключаем только конфигурацию

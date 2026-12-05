@@ -70,17 +70,19 @@ function rpc_updater_load($params, &$sourceConfig, &$error)
     return $params;
 }
 
-function rpc_updater_save_plugins_state($lastCommit, $pendingCommit = '')
+function rpc_updater_save_state($source, $lastCommit, $pendingCommit = '')
 {
-    if (!is_string($lastCommit)
+    if (($source !== 'core' && $source !== 'plugins')
+        || !is_string($lastCommit)
         || !preg_match('/^[a-f0-9]{40,64}$/i', $lastCommit)
         || !is_string($pendingCommit)
         || ($pendingCommit !== '' && !preg_match('/^[a-f0-9]{40,64}$/i', $pendingCommit))) {
         return false;
     }
 
-    if (!extra_set_param('update_to_git', 'plugins_last_commit', $lastCommit)
-        || !extra_set_param('update_to_git', 'plugins_pending_commit', $pendingCommit)) {
+    $prefix = $source . '_';
+    if (!extra_set_param('update_to_git', $prefix . 'last_commit', $lastCommit)
+        || !extra_set_param('update_to_git', $prefix . 'pending_commit', $pendingCommit)) {
         return false;
     }
 
@@ -105,7 +107,7 @@ function rpc_updater_check($params = [])
             $baseRef = extra_get_param('update_to_git', 'plugins_last_commit');
             if (!is_string($baseRef) || !preg_match('/^[a-f0-9]{40,64}$/i', $baseRef)) {
                 $headSha = $updater->getLatestCommit();
-                if (!rpc_updater_save_plugins_state($headSha)) {
+                if (!rpc_updater_save_state('plugins', $headSha)) {
                     return rpc_updater_error('Unable to save the initial plugins update checkpoint.');
                 }
 
@@ -120,7 +122,10 @@ function rpc_updater_check($params = [])
                 ];
             }
         } else {
-            $baseRef = $sourceConfig['base_ref'];
+            $baseRef = extra_get_param('update_to_git', 'core_last_commit');
+            if (!is_string($baseRef) || !preg_match('/^[a-f0-9]{40,64}$/i', $baseRef)) {
+                $baseRef = $sourceConfig['base_ref'];
+            }
         }
 
         $updater->check($baseRef);
@@ -137,13 +142,17 @@ function rpc_updater_check($params = [])
             return rpc_updater_error('GitHub returned an invalid update result.');
         }
 
-        if ($source === 'plugins') {
-            if (!$files) {
-                if (!rpc_updater_save_plugins_state($headSha)) {
-                    return rpc_updater_error('Unable to save the plugins update checkpoint.');
-                }
-            } elseif (!rpc_updater_save_plugins_state($baseRef, $headSha)) {
+        if (!$files) {
+            if (!rpc_updater_save_state($source, $headSha)) {
+                return rpc_updater_error('Unable to save the update checkpoint.');
+            }
+        } elseif ($source === 'plugins') {
+            if (!rpc_updater_save_state('plugins', $baseRef, $headSha)) {
                 return rpc_updater_error('Unable to save the pending plugins update.');
+            }
+        } else {
+            if (!rpc_updater_save_state('core', $baseRef, $headSha)) {
+                return rpc_updater_error('Unable to save the pending core update.');
             }
         }
 
@@ -194,27 +203,28 @@ function rpc_updater_finish($params = [])
     if ($error !== null) {
         return $error;
     }
-    if ($params['source'] !== 'plugins') {
-        return rpc_updater_error('Only plugins updates have a checkpoint.');
+    $source = $params['source'];
+    if ($source !== 'core' && $source !== 'plugins') {
+        return rpc_updater_error('Invalid update source.');
     }
 
     $targetSha = $params['target_sha'] ?? '';
-    $pendingSha = extra_get_param('update_to_git', 'plugins_pending_commit');
+    $pendingSha = extra_get_param('update_to_git', $source . '_pending_commit');
     if (!is_string($targetSha)
         || !is_string($pendingSha)
         || !preg_match('/^[a-f0-9]{40,64}$/i', $targetSha)
         || !hash_equals($pendingSha, $targetSha)) {
-        return rpc_updater_error('The plugins update checkpoint does not match this request.');
+        return rpc_updater_error('The update checkpoint does not match this request.');
     }
 
-    if (!rpc_updater_save_plugins_state($pendingSha)) {
-        return rpc_updater_error('Unable to save the completed plugins update checkpoint.');
+    if (!rpc_updater_save_state($source, $pendingSha)) {
+        return rpc_updater_error('Unable to save the completed update checkpoint.');
     }
 
     return [
         'status' => 1,
         'errorCode' => 0,
-        'data' => 'Позиция обновления плагинов сохранена.',
+        'data' => 'Позиция обновления сохранена.',
     ];
 }
 

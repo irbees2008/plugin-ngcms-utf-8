@@ -2,7 +2,7 @@
 id: "uprofile"
 icons: "<i class=\"fa fa-user-o fa-3x\" aria-hidden=\"true\"></i>"
 name: "Users profile"
-version: "0.16"
+version: "0.18"
 acts: "ppages,rpc"
 file: "uprofile.php"
 config: "config.php"
@@ -93,7 +93,8 @@ function ng_uprofile_editCall() {
 
 - `user` — данные пользователя:
   - `id`, `name`, `news`, `com`, `status`, `last`, `reg`, `email`, `from`, `info`;
-  - `flags.hasAvatar` — признак наличия аватара.
+  - `flags.hasAvatar` — признак доступного аватара для показа (загруженного или Gravatar).
+  - `flags.hasUploadedAvatar` — признак собственного загруженного аватара; используется для управления загрузкой и удалением.
 - `flags.avatarAllowed` — разрешены ли пользователям аватары.
 - `info_sizelimit_text` — сообщение о превышении ограничения поля «Информация обо мне».
 - `info_sizelimit` — максимальный размер поля `info` в символах.
@@ -118,16 +119,21 @@ function ng_uprofile_editCall() {
 
 ```twig
 {% if flags.avatarAllowed %}
-    <input type="file" name="newavatar" size="40" />
     {% if user.flags.hasAvatar %}
         <img src="{{ user.avatar }}" style="margin: 5px; border: 0" alt="" />
+    {% endif %}
+    {% if user.flags.hasUploadedAvatar %}
         <input type="checkbox" name="delavatar" id="delavatar" class="check" />
         <label for="delavatar">{{ lang.uprofile['delete'] }}</label>
+    {% else %}
+        <input type="file" name="newavatar" size="40" />
     {% endif %}
 {% else %}
     {{ lang.uprofile['avatars_denied'] }}
 {% endif %}
 ```
+
+Если у пользователя уже загружен собственный аватар, форма загрузки скрывается во всех шаблонах `profile.tpl`. Для замены сначала отметьте удаление и сохраните профиль; после этого появится форма загрузки нового аватара. Наличие Gravatar отображается через `flags.hasAvatar`, но не считается загруженным аватаром. Сервер также запрещает замену в один шаг. Удалённый аватар удаляется из файлового хранилища и из записи менеджера изображений.
 
 ### Интеграция с закладками
 

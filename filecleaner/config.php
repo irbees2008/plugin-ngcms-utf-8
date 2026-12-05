@@ -103,7 +103,7 @@ function filecleaner_stats(array $files): array
 
 function filecleaner_deletion_log(): array
 {
-    $file = filecleaner_storage('deletions.log');
+    $file = filecleaner_log_path('deletions.log');
     if (!is_file($file)) return [];
     $lines = file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
     $cutoff = time() - 30 * 86400;
@@ -129,20 +129,24 @@ function filecleaner_deletion_log(): array
 
 function filecleaner_clear_deletion_log(): void
 {
-    $file = filecleaner_storage('deletions.log');
-    if (is_file($file)) @unlink($file);
+    $file = filecleaner_log_path('deletions.log');
+    if (is_file($file) && file_put_contents($file, '', LOCK_EX) === false) {
+        throw new RuntimeException('Unable to clear file-cleaner log: ' . $file);
+    }
 }
 
 function filecleaner_clear_operations_log(): void
 {
-    $file = filecleaner_storage('operations.log');
-    if (is_file($file)) @unlink($file);
+    $file = filecleaner_log_path('operations.log');
+    if (is_file($file) && file_put_contents($file, '', LOCK_EX) === false) {
+        throw new RuntimeException('Unable to clear file-cleaner log: ' . $file);
+    }
 }
 
 function filecleaner_operations_log(): array
 {
     global $lang;
-    $file = filecleaner_storage('operations.log');
+    $file = filecleaner_log_path('operations.log');
     if (!is_file($file)) return [];
     $lines = file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
     $cutoff = time() - 30 * 86400;

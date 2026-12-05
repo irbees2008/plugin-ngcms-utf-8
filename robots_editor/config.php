@@ -207,8 +207,12 @@ function robots_editor_save_file()
     }
     // Логируем отладочную информацию
     $debug_log = implode("\n", $debug_info);
-    $log_dir = dirname($path);
-    @file_put_contents($log_dir . '/robots_debug.log', $debug_log . "\n\n", FILE_APPEND);
+    $log_dir = root . 'cache/logs';
+    if (!is_dir($log_dir) && !mkdir($log_dir, 0755, true) && !is_dir($log_dir)) {
+        error_log('robots_editor: unable to create log directory ' . $log_dir);
+    } elseif (file_put_contents($log_dir . '/robots_debug.log', $debug_log . "\n\n", FILE_APPEND | LOCK_EX) === false) {
+        error_log('robots_editor: unable to write debug log');
+    }
     return $result !== false;
 }
 // Get current settings or set defaults
@@ -298,12 +302,10 @@ if ($_REQUEST['action'] == 'commit') {
         // Show actual file path
         if (!empty($multiDomainName) && $multiDomainName !== 'main') {
             $path = root . 'conf/multi/' . $multiDomainName . '/robots.txt';
-            $log_path = root . 'conf/multi/' . $multiDomainName . '/robots_debug.log';
         } else {
             $path = root . 'conf/robots.txt';
-            $log_path = root . 'conf/robots_debug.log';
         }
-        $error .= "<br>Подробности в файле: " . $log_path;
+        $error .= "<br>Подробности в файле: " . root . 'cache/logs/robots_debug.log';
         $error .= "<br>Попробуйте выполнить вручную:";
         $error .= "<br><code>chmod 666 " . $path . "</code>";
         msg(array("type" => "error", "text" => $error));

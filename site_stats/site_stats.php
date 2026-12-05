@@ -38,6 +38,25 @@ function plugin_site_stats_cron()
     $mysql->query('DELETE FROM ' . prefix . '_site_stats');
 }
 
+function site_stats_period_counts($table, $dateField, $now, $extraColumns = '')
+{
+    global $mysql;
+
+    $day = $now - 86400;
+    $week = $now - 7 * 86400;
+    $month = $now - 30 * 86400;
+    $sql = 'SELECT COUNT(*) AS total'
+        . ', COALESCE(SUM(CASE WHEN ' . $dateField . ' >= ' . $day . ' AND ' . $dateField . ' <= ' . $now . ' THEN 1 ELSE 0 END), 0) AS day_count'
+        . ', COALESCE(SUM(CASE WHEN ' . $dateField . ' >= ' . $week . ' AND ' . $dateField . ' <= ' . $now . ' THEN 1 ELSE 0 END), 0) AS week_count'
+        . ', COALESCE(SUM(CASE WHEN ' . $dateField . ' >= ' . $month . ' AND ' . $dateField . ' <= ' . $now . ' THEN 1 ELSE 0 END), 0) AS month_count'
+        . $extraColumns . ' FROM ' . $table;
+    $row = $mysql->record($sql);
+    if (!is_array($row)) {
+        throw new RuntimeException('site_stats: failed to retrieve statistics from ' . $table);
+    }
+    return $row;
+}
+
 // Получение статистики сайта
 function getSiteStats($templateName)
 {
@@ -48,6 +67,8 @@ function getSiteStats($templateName)
     $site_exists = pluginGetVariable('site_stats', 'site_exists');
     $cacheKeys = [];
     $cacheKeys[] = $site_exists;
+    $cacheKeys[] = getPluginStatusActive('comments') ? 'comments-active' : 'comments-inactive';
+    $cacheKeys[] = uprefix;
     $configKeys = array('static', 'category', 'news', 'news_na', 'comments', 'images', 'files', 'users', 'users_na', 'ipban');
     foreach($configKeys as $value){
         if(pluginGetVariable('site_stats', $value))
@@ -57,7 +78,7 @@ function getSiteStats($templateName)
     // Generate cache file name [ we should take into account SWITCHER plugin ]
     $cacheEnabled = intval(pluginGetVariable('site_stats', 'cache'));
     $cacheExpire = intval(pluginGetVariable('site_stats', 'cacheExpire'));
-    $cacheFileName = md5('site_stats'.$config['theme'].$templateName.$config['default_lang'].join('', $cacheKeys)).'.txt';
+    $cacheFileName = md5('site_stats_extended_v1'.$config['theme'].$templateName.$config['default_lang'].join('', $cacheKeys)).'.txt';
 
     if ($cacheEnabled and $cacheExpire > 0) {
         $cacheData = cacheRetrieveFile($cacheFileName, $cacheExpire, 'site_stats');
@@ -66,6 +87,10 @@ function getSiteStats($templateName)
             return $cacheData;
         }
     }
+
+    $stats = array();
+    $details = array();
+    $now = time() + (int)$config['date_adjust'] * 60;
 
     if ($site_exists) {
         // Подсчет количества дней существования сайта
@@ -90,19 +115,27 @@ function getSiteStats($templateName)
 
     if (pluginGetVariable('site_stats', 'news')) {
         // Подсчет количества новостей
-        $stats['3'] = $mysql->record("SELECT COUNT(*) AS count FROM " . prefix . "_news");
+        $news = site_stats_period_counts(prefix . '_news', 'postdate', $now,
+            ', COALESCE(SUM(CASE WHEN approve = 1 THEN 1 ELSE 0 END), 0) AS published'
+            . ', COALESCE(SUM(CASE WHEN approve = 1 AND mainpage = 1 THEN 1 ELSE 0 END), 0) AS mainpage'
+            . ', COALESCE(SUM(CASE WHEN approve = 0 THEN 1 ELSE 0 END), 0) AS moderation');
+        $stats['3'] = array('count' => $news['total']);
         $stats['3']['title'] = $lang['site_stats:news'];
+        $details['news'] = $news;
     }
 
     if (pluginGetVariable('site_stats', 'news_na')) {
         // Подсчет неопубликованных новостей
-        $stats['4'] = $mysql->record("SELECT COUNT(*) AS count FROM " . prefix . "_news WHERE approve='0'");
+        $stats['4'] = isset($news)
+            ? array('count' => $news['moderation'])
+            : $mysql->record("SELECT COUNT(*) AS count FROM " . prefix . "_news WHERE approve='0'");
         $stats['4']['title'] = $lang['site_stats:news_na'];
     }
 
     if (pluginGetVariable('site_stats', 'comments') and getPluginStatusActive('comments')) {
         // Подсчет комментариев
-        $stats['5'] = $mysql->record("SELECT COUNT(*) AS count FROM " . prefix . "_comments");
+        $details['comments'] = site_stats_period_counts(prefix . '_comments', 'postdate', $now);
+        $stats['5'] = array('count' => $details['comments']['total']);
         $stats['5']['title'] = $lang['site_stats:comments'];
     }
 
@@ -120,13 +153,14 @@ function getSiteStats($templateName)
 
     if (pluginGetVariable('site_stats', 'users')) {
         // Подсчет зарегестрированных пользователей
-        $stats['8'] = $mysql->record("SELECT COUNT(*) AS count FROM " . prefix . "_users");
+        $details['users'] = site_stats_period_counts(uprefix . '_users', 'reg', $now);
+        $stats['8'] = array('count' => $details['users']['total']);
         $stats['8']['title'] = $lang['site_stats:users'];
     }
 
     if (pluginGetVariable('site_stats', 'users_na')) {
         // Подсчет неактивных пользователей
-        $stats['9'] = $mysql->record("SELECT COUNT(*) AS count FROM " . prefix . "_users WHERE activation != ''");
+        $stats['9'] = $mysql->record("SELECT COUNT(*) AS count FROM " . uprefix . "_users WHERE activation != ''");
         $stats['9']['title'] = $lang['site_stats:users_na'];
     }
 
@@ -136,6 +170,7 @@ function getSiteStats($templateName)
         $stats['10']['title'] = $lang['site_stats:ipban'];
     }
 
+    $stats['_details'] = $details;
     $cacheData = serialize($stats);
 
     if ($cacheEnabled and $cacheExpire > 0) {
@@ -150,7 +185,7 @@ function site_stats()
 
     global $config, $mysql, $twig, $template, $lang, $userROW, $ip;
 
-    $tpath = locatePluginTemplates(array('site_stats'), 'site_stats', pluginGetVariable('site_stats', 'localsource'));
+    $tpath = locatePluginTemplates(array('site_stats', 'site_stats_online'), 'site_stats', pluginGetVariable('site_stats', 'localsource'));
     $templateName = $tpath['site_stats'] . 'site_stats.tpl';
 
     $time = time() + ($config['date_adjust'] * 60);
@@ -263,6 +298,7 @@ function site_stats()
     $num_user = 0;
     $num_bot = 0;
     $num_today = 0;
+    $num_guest_today = 0;
     if (is_array($result)) {
         foreach ($result as $row) {
             $profile_link = checkLinkAvailable('uprofile', 'show') ?
@@ -373,18 +409,52 @@ function site_stats()
             $tVars['online'][] = array(
                 'title' => $online[$i]['title'],
                 'count' => $online[$i]['count'],
-                'content' => $online[$i]['content'],
+                'content' => isset($online[$i]['content']) ? $online[$i]['content'] : '',
             );
         }
     }
 
     $stats = unserialize(getSiteStats($templateName));
-    $count = $stats ? count($stats) : [];
+    if (!is_array($stats)) {
+        throw new RuntimeException('site_stats: invalid cached statistics');
+    }
+
+    $details = $stats['_details'];
+    $tVars['news_breakdown'] = array();
+    $tVars['activity'] = array();
+    if (isset($details['news'])) {
+        $news = $details['news'];
+        $tVars['news_num'] = (int)$news['total'];
+        $tVars['news_allow'] = (int)$news['published'];
+        $tVars['news_main'] = (int)$news['mainpage'];
+        if (pluginGetVariable('site_stats', 'news_na')) {
+            $tVars['news_moder'] = (int)$news['moderation'];
+        }
+        $tVars['news_breakdown'][] = array('title' => $lang['site_stats:news_total'], 'count' => (int)$news['total']);
+        $tVars['news_breakdown'][] = array('title' => $lang['site_stats:news_published'], 'count' => (int)$news['published']);
+        $tVars['news_breakdown'][] = array('title' => $lang['site_stats:news_main'], 'count' => (int)$news['mainpage']);
+        if (pluginGetVariable('site_stats', 'news_na')) {
+            $tVars['news_breakdown'][] = array('title' => $lang['site_stats:news_moderation'], 'count' => (int)$news['moderation']);
+        }
+    }
+    foreach (array('day', 'week', 'month') as $period) {
+        $items = array();
+        foreach (array('news', 'comments', 'users') as $type) {
+            if (isset($details[$type])) {
+                $variablePrefix = $type === 'comments' ? 'comm' : ($type === 'users' ? 'user' : 'news');
+                $tVars[$variablePrefix . '_' . $period] = (int)$details[$type][$period . '_count'];
+                $items[] = array('title' => $lang['site_stats:' . $type], 'count' => (int)$details[$type][$period . '_count']);
+            }
+        }
+        if ($items) {
+            $tVars['activity'][] = array('title' => $lang['site_stats:period_' . $period], 'items' => $items);
+        }
+    }
 
     $outNW = intval(pluginGetVariable('site_stats', 'outNW'));
     
     for ($i = 0; $i<=10; $i++) {
-        if (is_array($stats[$i])) {
+        if (isset($stats[$i]) && is_array($stats[$i])) {
             if ($stats[$i]['count'] == '0') {
                 switch ($outNW) {
                     case 0:
@@ -405,4 +475,6 @@ function site_stats()
     
     $xt = $twig->loadTemplate($templateName);
     $template['vars']['site_stats'] = $xt->render($tVars);
+    $onlineTemplate = $twig->loadTemplate($tpath['site_stats_online'] . 'site_stats_online.tpl');
+    $template['vars']['site_stats_online'] = $onlineTemplate->render(array('online' => $tVars['online']));
 }

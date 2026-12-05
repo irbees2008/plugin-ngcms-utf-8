@@ -122,7 +122,7 @@ if ($ytranslateRegistrationActionHandled) {
                     'site_url' => $siteUrl,
                     'engine' => 'NGCMS',
                     'engine_version' => $engineVersion ?: 'unknown',
-                    'plugin_version' => '1.00'
+                    'plugin_version' => '1.02'
                 ));
                 $startData = isset($start['data']) && is_array($start['data']) ? $start['data'] : array();
                 if ($start['status'] !== 200 || empty($startData['success']) || empty($startData['registration_id']) || empty($startData['challenge'])) {

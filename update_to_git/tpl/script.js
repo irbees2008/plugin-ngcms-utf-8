@@ -75,16 +75,9 @@ $(function() {
         return resultCells;
     }
 
-    function finishPluginUpdate(source, update, failed) {
+    function finishUpdate(source, update, failed) {
         if (failed) {
             setMessage(source, 'Есть ошибки. Контрольная позиция не изменена; можно повторить применение списка.', 'warning');
-            finishApply();
-            return;
-        }
-
-        if (source !== 'plugins') {
-            pendingUpdates[source] = null;
-            setMessage(source, 'Обновление завершено.', 'success');
             finishApply();
             return;
         }
@@ -106,7 +99,7 @@ $(function() {
 
             pendingUpdates[source] = null;
             if (result && result.status === 1) {
-                setMessage(source, 'Обновление завершено.', 'success');
+                setMessage(source, 'Обновление завершено, контрольная позиция сохранена.', 'success');
             } else {
                 setMessage(source, 'Файлы обновлены, но контрольная позиция не подтверждена. Проверьте обновления повторно: ' + responseMessage(result, 'ошибка сохранения'), 'danger');
             }
@@ -198,7 +191,7 @@ $(function() {
         var failed = 0;
         function applyNext(index) {
             if (index >= update.files.length) {
-                finishPluginUpdate(source, update, failed);
+                finishUpdate(source, update, failed);
                 return;
             }
 

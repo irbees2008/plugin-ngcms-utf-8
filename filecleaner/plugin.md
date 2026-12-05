@@ -435,7 +435,7 @@ handler: scan
 Файл:
 
 ```text
-engine/plugins/filecleaner/data/deletions.log
+engine/cache/logs/filecleaner_main_deletions.log
 ```
 
 В журнал записываются дата, путь и размер удалённого файла.
@@ -452,7 +452,7 @@ engine/plugins/filecleaner/data/deletions.log
 Файл:
 
 ```text
-engine/plugins/filecleaner/data/operations.log
+engine/cache/logs/filecleaner_main_operations.log
 ```
 
 Записываются операции сканирования, прогресс cron, удаление файлов и обработка отсутствующих файлов.
@@ -485,9 +485,11 @@ engine/plugins/filecleaner/data/operations.log
 ```text
 engine/plugins/filecleaner/data/scan.json
 engine/plugins/filecleaner/data/scan-progress.json
-engine/plugins/filecleaner/data/deletions.log
-engine/plugins/filecleaner/data/operations.log
+engine/cache/logs/filecleaner_main_deletions.log
+engine/cache/logs/filecleaner_main_operations.log
 ```
+
+Для дополнительных сайтов вместо `main` используется идентификатор сайта. При первом обращении старый журнал из каталога данных копируется в новый путь, если нового файла ещё нет; исходный файл остаётся на месте.
 
 Не редактируйте эти файлы во время активного сканирования или удаления. Для очистки журналов используйте кнопки в админке.
 

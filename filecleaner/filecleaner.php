@@ -251,6 +251,42 @@ function filecleaner_storage(string $name): string
     return $dir . DIRECTORY_SEPARATOR . $name;
 }
 
+function filecleaner_log_path(string $name): string
+{
+    global $multiDomainName;
+    $siteKey = isset($multiDomainName) && $multiDomainName !== '' ? (string)$multiDomainName : 'main';
+    $siteKey = preg_replace('/[^a-z0-9_.-]+/i', '_', $siteKey);
+    $dir = root . 'cache/logs';
+    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+        throw new RuntimeException('Unable to create file-cleaner log directory: ' . $dir);
+    }
+    $path = $dir . DIRECTORY_SEPARATOR . 'filecleaner_' . $siteKey . '_' . $name;
+    $legacyDir = __DIR__ . DIRECTORY_SEPARATOR . 'data';
+    if ($siteKey !== 'main') $legacyDir .= DIRECTORY_SEPARATOR . $siteKey;
+    $legacy = $legacyDir . DIRECTORY_SEPARATOR . $name;
+    if (!file_exists($path) && is_file($legacy)) {
+        $source = fopen($legacy, 'rb');
+        if ($source === false) {
+            throw new RuntimeException('Unable to read file-cleaner log: ' . $legacy);
+        }
+        $target = @fopen($path, 'x');
+        if ($target !== false) {
+            if (!flock($target, LOCK_EX) || stream_copy_to_stream($source, $target) === false) {
+                fclose($source);
+                fclose($target);
+                throw new RuntimeException('Unable to copy file-cleaner log: ' . $path);
+            }
+            flock($target, LOCK_UN);
+            fclose($target);
+        } elseif (!is_file($path)) {
+            fclose($source);
+            throw new RuntimeException('Unable to create file-cleaner log: ' . $path);
+        }
+        fclose($source);
+    }
+    return $path;
+}
+
 function filecleaner_write_json_file(string $path, array $data): void
 {
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -265,7 +301,7 @@ function filecleaner_write_json_file(string $path, array $data): void
 function filecleaner_log_operation(string $action, string $status, array $details = []): void
 {
     $record = ['date' => date('c'), 'action' => $action, 'status' => $status, 'details' => $details];
-    file_put_contents(filecleaner_storage('operations.log'), json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);
+    file_put_contents(filecleaner_log_path('operations.log'), json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);
 }
 
 function filecleaner_available_dirs(): array
@@ -861,7 +897,7 @@ function filecleaner_delete(string $relative, ?array $sourceSnapshot = null): ar
     if (isset($sourceSnapshot['paths'][$relative])) return [false, $lang['filecleaner:delete_in_use']];
     $size = filesize($fullPath);
     if (!unlink($fullPath)) return [false, $lang['filecleaner:delete_failed']];
-    $log = filecleaner_storage('deletions.log');
+    $log = filecleaner_log_path('deletions.log');
     file_put_contents($log, date('c') . "\t" . $relative . "\t" . (int)$size . "\n", FILE_APPEND | LOCK_EX);
     filecleaner_log_operation('delete', 'completed', ['path' => $relative, 'size' => (int)$size]);
     return [true, sprintf($lang['filecleaner:delete_success'], $relative)];

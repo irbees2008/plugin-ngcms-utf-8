@@ -9,7 +9,12 @@ function quotes_log(string $event, array $context = []): void
     ] + $context;
 
     $json = json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-    error_log('[quotes] ' . ($json === false ? '{"event":"log_encode_failed"}' : $json));
+    $message = '[quotes] ' . ($json === false ? '{"event":"log_encode_failed"}' : $json);
+    if (function_exists('Plugins\\logger')) {
+        \Plugins\logger($message, 'info', 'quotes.log');
+    } else {
+        error_log($message);
+    }
 }
 
 function quotes_parse_import_content(string $content, int $maxChar): array

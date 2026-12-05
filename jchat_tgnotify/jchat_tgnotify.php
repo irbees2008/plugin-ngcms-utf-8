@@ -125,17 +125,21 @@ function jchat_tgnotify_mark_sent(): void
  */
 function jchat_tgnotify_send(array $data): bool
 {
+    $logDir = root . 'cache/logs';
+    if (!is_dir($logDir) && !mkdir($logDir, 0755, true) && !is_dir($logDir)) {
+        error_log('jchat_tgnotify: unable to create log directory ' . $logDir);
+    }
     // DEBUG: логирование вызова
-    @file_put_contents(
-        __DIR__ . '/debug.log',
+    file_put_contents(
+        root . 'cache/logs/jchat_tgnotify_debug.log',
         date('[Y-m-d H:i:s] ') . "ВЫЗОВ jchat_tgnotify_send\n" .
             "Данные: " . print_r($data, true) . "\n",
         FILE_APPEND
     );
 
     if (!jchat_tgnotify_should_send($data)) {
-        @file_put_contents(
-            __DIR__ . '/debug.log',
+        file_put_contents(
+            root . 'cache/logs/jchat_tgnotify_debug.log',
             date('[Y-m-d H:i:s] ') . "БЛОКИРОВАНО фильтрами\n\n",
             FILE_APPEND
         );

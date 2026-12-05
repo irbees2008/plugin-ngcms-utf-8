@@ -60,7 +60,7 @@ function similar_config_clear_cache_or_fail()
 }
 
 $settings = [
-    'localsource' => (int) similar_config_value('localsource', 1),
+    'localsource' => (int) similar_config_value('localsource', 0),
     'similar_enabled' => (int) similar_config_value('similar_enabled', 1),
     'count' => (int) similar_config_value('count', 5),
     'pcall' => (int) similar_config_value('pcall', 0),

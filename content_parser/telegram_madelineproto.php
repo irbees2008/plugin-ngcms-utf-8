@@ -15,6 +15,11 @@
 
 if (!defined('NGCMS')) die('HAL');
 
+$contentParserLogDir = root . 'cache/logs';
+if (!is_dir($contentParserLogDir) && !mkdir($contentParserLogDir, 0755, true) && !is_dir($contentParserLogDir)) {
+    throw new RuntimeException('Unable to create Content Parser log directory: ' . $contentParserLogDir);
+}
+
 // Инициализируем сессию для хранения состояния авторизации
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -37,7 +42,7 @@ if (!defined('MADELINEPROTO_AVAILABLE')) {
 // Это решает проблему с несинхронизированным временем Windows/NTP
 if (MADELINEPROTO_AVAILABLE && class_exists('Revolt\\EventLoop')) {
     \Revolt\EventLoop::setErrorHandler(function (\Throwable $e) {
-        $logFile = __DIR__ . '/telegram_auth_debug.log';
+        $logFile = root . 'cache/logs/content_parser_telegram_auth_debug.log';
 
         // Логируем все ошибки EventLoop для отладки
         if (file_exists($logFile)) {
@@ -141,7 +146,7 @@ function checkTelegramAuth()
  */
 function startTelegramAuth($phone, $isRetry = false)
 {
-    $logFile = __DIR__ . '/telegram_auth_debug.log';
+    $logFile = root . 'cache/logs/content_parser_telegram_auth_debug.log';
     file_put_contents($logFile, "  [startTelegramAuth] Начало функции\n", FILE_APPEND);
 
     if (!MADELINEPROTO_AVAILABLE) {
@@ -156,7 +161,6 @@ function startTelegramAuth($phone, $isRetry = false)
 
     $apiId = pluginGetVariable('content_parser', 'tg_api_id');
     $apiHash = pluginGetVariable('content_parser', 'tg_api_hash');
-    file_put_contents($logFile, "  [startTelegramAuth] API ID: " . $apiId . ", API Hash: " . substr($apiHash, 0, 10) . "...\n", FILE_APPEND);
 
     $apiId = $apiId ? (int)$apiId : 0;
     $apiHash = $apiHash ?: '';
@@ -184,6 +188,9 @@ function startTelegramAuth($phone, $isRetry = false)
 
         // Минимальный уровень логирования
         $settings->getLogger()->setLevel(\danog\MadelineProto\Logger::ERROR);
+        $settings->getLogger()->setExtra(root . 'cache/logs/content_parser_madelineproto.log');
+        \danog\MadelineProto\Magic::start(false);
+        ini_set('error_log', root . 'cache/logs/content_parser_php_errors.log');
 
         file_put_contents($logFile, "  [startTelegramAuth] Создание API объекта...\n", FILE_APPEND);
 
@@ -200,7 +207,6 @@ function startTelegramAuth($phone, $isRetry = false)
         $sentCode = $API->phoneLogin($phone);
 
         file_put_contents($logFile, "  [startTelegramAuth] phoneLogin успешен\n", FILE_APPEND);
-        file_put_contents($logFile, "  [startTelegramAuth] sentCode: " . json_encode($sentCode) . "\n", FILE_APPEND);
 
         // КРИТИЧНО: Дожидаемся сохранения состояния сессии
         // В MadelineProto v8 это происходит асинхронно
@@ -224,7 +230,6 @@ function startTelegramAuth($phone, $isRetry = false)
         $_SESSION['tg_phone_code_hash'] = $sentCode['phone_code_hash'] ?? '';
         $_SESSION['tg_auth_started'] = time(); // Метка времени начала авторизации
 
-        file_put_contents($logFile, "  [startTelegramAuth] phone_code_hash: " . $_SESSION['tg_phone_code_hash'] . "\n", FILE_APPEND);
 
         ob_end_clean();
 
@@ -284,7 +289,7 @@ function removeTelegramSessionPath($path)
  */
 function completeTelegramAuth($code)
 {
-    $logFile = __DIR__ . '/telegram_auth_debug.log';
+    $logFile = root . 'cache/logs/content_parser_telegram_auth_debug.log';
     file_put_contents($logFile, "  [completeTelegramAuth] Начало функции\n", FILE_APPEND);
 
     if (!MADELINEPROTO_AVAILABLE) {
@@ -307,7 +312,6 @@ function completeTelegramAuth($code)
         $phoneCodeHash = $_SESSION['tg_phone_code_hash'];
 
         file_put_contents($logFile, "  [completeTelegramAuth] Используем phone: " . $phone . "\n", FILE_APPEND);
-        file_put_contents($logFile, "  [completeTelegramAuth] phoneCodeHash: " . substr($phoneCodeHash, 0, 20) . "...\n", FILE_APPEND);
 
         ob_start();
 
@@ -324,12 +328,11 @@ function completeTelegramAuth($code)
             // Продолжаем даже если ошибка - может быть авторизация уже начата
         }
 
-        file_put_contents($logFile, "  [completeTelegramAuth] Вызов completePhoneLogin с кодом: " . $code . "\n", FILE_APPEND);
+        file_put_contents($logFile, "  [completeTelegramAuth] Вызов completePhoneLogin\n", FILE_APPEND);
 
         try {
             $authorization = $API->completePhoneLogin($code);
             file_put_contents($logFile, "  [completeTelegramAuth] completePhoneLogin успешен\n", FILE_APPEND);
-            file_put_contents($logFile, "  [completeTelegramAuth] Authorization: " . json_encode($authorization) . "\n", FILE_APPEND);
         } catch (\Throwable $loginError) {
             file_put_contents($logFile, "  [completeTelegramAuth] completePhoneLogin FAILED: " . $loginError->getMessage() . "\n", FILE_APPEND);
             throw $loginError;
@@ -451,11 +454,14 @@ function getTelegramAPI()
 
     // Уровень логирования
     $settings->getLogger()->setLevel(\danog\MadelineProto\Logger::ERROR);
+    $settings->getLogger()->setExtra(root . 'cache/logs/content_parser_madelineproto.log');
 
     try {
         // Глобальный обработчик ошибок EventLoop уже установлен в начале файла
         // Подавляем вывод предупреждений (включая Windows performance warning)
         ob_start();
+        \danog\MadelineProto\Magic::start(false);
+        ini_set('error_log', root . 'cache/logs/content_parser_php_errors.log');
         $API = new \danog\MadelineProto\API($sessionFile, $settings);
 
         // Для публичных каналов авторизация НЕ нужна

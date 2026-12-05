@@ -179,7 +179,7 @@ class Vkid extends AbstractAdapter
             if ($data !== null) {
                 $payload .= ' ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             }
-            $file = $_SERVER['DOCUMENT_ROOT'] . '/engine/plugins/auth_social/log.txt';
+            $file = root . 'cache/logs/auth_social_debug.log';
             @file_put_contents($file, $payload . "\n", FILE_APPEND);
         } catch (\Throwable $e) {
             // ignore logging errors

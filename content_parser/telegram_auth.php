@@ -50,6 +50,11 @@ $sessionFile = __DIR__ . '/telegram_session.madeline';
 
 // Настройки
 $settings = new \danog\MadelineProto\Settings();
+$logDir = dirname(__DIR__, 2) . '/cache/logs';
+if (!is_dir($logDir) && !mkdir($logDir, 0755, true) && !is_dir($logDir)) {
+    throw new RuntimeException('Unable to create Content Parser log directory: ' . $logDir);
+}
+$settings->getLogger()->setExtra($logDir . '/content_parser_madelineproto.log');
 $appInfo = new \danog\MadelineProto\Settings\AppInfo();
 $appInfo->setApiId($apiId);
 $appInfo->setApiHash($apiHash);

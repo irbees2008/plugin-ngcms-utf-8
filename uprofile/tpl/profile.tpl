@@ -56,15 +56,18 @@
 		{% if (flags.avatarAllowed) %}
 		<div class="label label-table">
 			<label>{{ lang.uprofile['avatar'] }}:</label>
-			<div class="input-fileform">
-				<div class="fileformlabel"></div>
-				<div class="selectbutton">{{ lang.uprofile['upload_file'] }}</div>
-				<input type="file" name="newavatar" class="upload"/>
-			</div>
 			{% if (user.flags.hasAvatar) %}
 				<img src="{{ user.avatar }}" style="margin: 5px; border: 0px; max-width: 80px; max-height: 80px;" alt=""/>
 				<br/>
+			{% endif %}
+			{% if (user.flags.hasUploadedAvatar) %}
 				<input type="checkbox" name="delavatar" id="delavatar"/>&nbsp;{{ lang.uprofile['delete'] }}
+			{% else %}
+				<div class="input-fileform">
+					<div class="fileformlabel"></div>
+					<div class="selectbutton">{{ lang.uprofile['upload_file'] }}</div>
+					<input type="file" name="newavatar" class="upload"/>
+				</div>
 			{% endif %}
 		</div>
 	{% else %}

@@ -60,7 +60,7 @@ function plugin_similar_install($action) {
 			// Now we need to set some default params
 			$params = array(
 				'count'          => 5,
-				'localsource'    => 1,
+				'localsource'    => 0,
 				'similar_enabled' => 1,
 				'pcall'          => 0,
 				'pcall_mode'     => 0,

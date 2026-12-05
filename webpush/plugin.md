@@ -19,6 +19,7 @@ preinstall: "no"
 # Web Push плагин для NGCMS
 
 Плагин для отправки push-уведомлений подписчикам сайта. Работает на базе VAPID (Web Push Protocol).
+Журнал плагина и автономных обработчиков находится в `engine/cache/logs/webpush.log`.
 
 ## Требования
 

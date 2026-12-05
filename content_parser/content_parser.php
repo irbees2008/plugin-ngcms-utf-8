@@ -1262,14 +1262,14 @@ function plugin_content_parse()
 
             echo json_encode($response);
         } catch (Exception $e) {
-            error_log("Ошибка в plugin_content_parse: " . $e->getMessage());
+            logger("Ошибка в plugin_content_parse: " . $e->getMessage(), 'error', 'content_parser.log');
             echo json_encode(['error' => $e->getMessage()]);
         }
     } catch (Exception $globalError) {
-        error_log("Критическая ошибка в plugin_content_parse: " . $globalError->getMessage());
+        logger("Критическая ошибка в plugin_content_parse: " . $globalError->getMessage(), 'error', 'content_parser.log');
         echo json_encode(['error' => 'Критическая ошибка: ' . $globalError->getMessage()]);
     } catch (Error $fatalError) {
-        error_log("Фатальная ошибка в plugin_content_parse: " . $fatalError->getMessage());
+        logger("Фатальная ошибка в plugin_content_parse: " . $fatalError->getMessage(), 'error', 'content_parser.log');
         echo json_encode(['error' => 'Фатальная ошибка: ' . $fatalError->getMessage()]);
     }
     exit();

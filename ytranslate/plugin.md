@@ -2,12 +2,12 @@
 id: "ytranslate"
 icons: "<i class=\"fa fa-language fa-3x\" aria-hidden=\"true\"></i>"
 name: "Мультиязычный переводчик"
-version: "1.00"
+version: "1.02"
 acts: "index, twig"
 file: "ytranslate.php"
 config: "config.php"
 type: "widget"
-description: "Перевод страниц через Yandex, Google, Microsoft, LibreTranslate и DeepL с fallback"
+description: "API-переводчик с fallback"
 author: "irbees2008"
 author_uri: "https://ngcms.org"
 minenginebuild: "2020731"
@@ -55,7 +55,7 @@ preinstall: "no"
 
 - PHP 7.2+ с HTTPS-доступом к API провайдеров;
 - для центрального LibreTranslate нужен выданный сервером API-ключ;
-- для перевода требуется хотя бы один доступный и настроенный API-провайдер;
+- для существующего API-переводчика требуется хотя бы один доступный и настроенный API-провайдер;
 - запросы к переводчикам выполняются только сервером;
 - переведённый текст не сохраняется в базе данных;
 - поля ввода, код, скрипты и сам переключатель исключены из перевода.

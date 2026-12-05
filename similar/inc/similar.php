@@ -16,7 +16,7 @@ function plugin_similar_clear_cache()
 
 	$success = true;
 	foreach ($files as $file) {
-		if (preg_match('/^similar_news_[0-9]+\.txt$/D', $file)) {
+		if (preg_match('/^similar_news_(?:v[0-9]+_)?[0-9]+\.txt$/D', $file)) {
 			$path = rtrim($directory, '\\/') . DIRECTORY_SEPARATOR . $file;
 			if (is_file($path) && !unlink($path)) {
 				$success = false;

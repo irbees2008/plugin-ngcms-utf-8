@@ -9,6 +9,10 @@ class QRcodeNewsFilter extends NewsFilter
 	{
 		global $config, $twig, $tpl, $lang;
 
+		$logDir = root . 'cache/logs';
+		if (!is_dir($logDir) && !mkdir($logDir, 0755, true) && !is_dir($logDir)) {
+			throw new RuntimeException('Unable to create QR code log directory: ' . $logDir);
+		}
 		require_once __DIR__ . '/phpqrcode/qrlib.php';
 
 		$cacheFileName = md5('qrcode' . $newsID . $config['theme'] . $config['default_lang']) . '.txt';

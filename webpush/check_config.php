@@ -202,7 +202,7 @@ header('Content-Type: text/html; charset=utf-8');
         echo '<li>Очистите кеш: <code>engine/cache/</code></li>';
         echo '<li>Проверьте шаблон main.tpl: должно быть <code>{{ webpush|raw }}</code></li>';
         echo '<li>Откройте консоль браузера (F12) и проверьте на ошибки</li>';
-        echo '<li>Проверьте логи: <code>engine/plugins/webpush/logs/webpush.log</code></li>';
+        echo '<li>Проверьте логи: <code>engine/cache/logs/webpush.log</code></li>';
         echo '</ol>';
     } else {
         echo '<p style="font-size: 16px; color: red;"><b>✗ Найдены проблемы конфигурации!</b></p>';

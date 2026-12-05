@@ -137,6 +137,7 @@ echo comments_showform($itemId, ['module' => 'mymodule', 'outprint' => true]);
 - `{{ newsid }}` - ID новости
 - `{{ ip }}` - IP адрес (для админов)
 **Пример:**
+Текст комментария должен находиться в элементе `id="comment_text_{{ id }}"`: AJAX-редактирование заменяет содержимое именно этого контейнера.
 ```twig
 <li id="comment{{ id }}">
     <div class="comment clearfix">

@@ -35,7 +35,7 @@ class SimilarNewsFilter extends NewsFilter
 
     public function showNews($newsID, $SQLnews, &$tvars, $mode = [])
     {
-        global $mysql, $PFILTERS, $twig, $lang;
+        global $mysql, $PFILTERS, $twig, $lang, $parse;
 
         if (!isset($mode['style']) || $mode['style'] !== 'full') {
             return 1;
@@ -51,7 +51,7 @@ class SimilarNewsFilter extends NewsFilter
             return 1;
         }
 
-        $cacheKey = 'similar_news_' . (int) $newsID . '.txt';
+        $cacheKey = 'similar_news_v3_' . (int) $newsID . '.txt';
         $cached = cacheRetrieveFile($cacheKey, 300, 'similar');
         if ($cached !== false) {
             $tvars['vars']['plugin_similar_tags'] = $cached;
@@ -125,6 +125,22 @@ class SimilarNewsFilter extends NewsFilter
             }
 
             $entryVars = newsFillVariables($similar, 0, 0, 1, []);
+            $newsText = ($entryVars['vars']['news']['short'] ?? '')
+                . ($entryVars['vars']['news']['full'] ?? '');
+            $embeddedImages = [];
+            if (preg_match_all("#\\<img (.+?)(?: *\\/?)\\>#", $newsText, $imageMatches)) {
+                foreach ($imageMatches[1] as $imageAttributes) {
+                    $attributes = $parse->parseBBCodeParams($imageAttributes);
+                    if (isset($attributes['src'])) {
+                        $embeddedImages[] = $attributes['src'];
+                    }
+                }
+            }
+            $entryVars['vars']['news']['embed'] = [
+                'images' => $embeddedImages,
+                'imgCount' => count($embeddedImages),
+            ];
+
             if ($integrationEnabled && !empty($PFILTERS['news']) && is_array($PFILTERS['news'])) {
                 foreach ($PFILTERS['news'] as $name => $filter) {
                     if ($name !== 'similar' && method_exists($filter, 'showNews')) {

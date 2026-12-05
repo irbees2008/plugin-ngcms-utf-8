@@ -404,7 +404,11 @@ class PluginGallery
         global $galleries;
 
         // Debug logging
-        $debugFile = root . 'engine/cache/gallery_debug.txt';
+        $logDir = root . 'cache/logs';
+        if (!is_dir($logDir) && !mkdir($logDir, 0755, true) && !is_dir($logDir)) {
+            throw new \RuntimeException('Unable to create gallery log directory: ' . $logDir);
+        }
+        $debugFile = $logDir . '/gallery_debug.log';
         file_put_contents($debugFile, date('Y-m-d H:i:s') . " - imagePageAction called\n", FILE_APPEND);
         file_put_contents($debugFile, "Params: " . print_r($params, true) . "\n", FILE_APPEND);
 
@@ -476,7 +480,7 @@ class PluginGallery
 
         $row = $mysql->record('SELECT * FROM ' . prefix . '_images WHERE folder=' . db_squote($gallery['name']) . ' AND name=' . db_squote($imageName) . ' ORDER BY date LIMIT 1');
 
-        $debugFile = root . 'engine/cache/gallery_debug.txt';
+        $debugFile = root . 'cache/logs/gallery_debug.log';
         file_put_contents($debugFile, "SQL query executed for image\n", FILE_APPEND);
         file_put_contents($debugFile, "Result: " . print_r($row, true) . "\n", FILE_APPEND);
 

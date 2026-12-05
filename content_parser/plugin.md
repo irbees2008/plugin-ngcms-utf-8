@@ -12,8 +12,9 @@ author: "irbees2008"
 author_uri: "https://ngcms.org"
 minenginebuild: "3740369"
 ---
-
 # парсер новостей
+
+Журналы Content Parser и MadelineProto находятся в `engine/cache/logs/`: `content_parser.log`, `content_parser_telegram_auth_debug.log`, `content_parser_php_errors.log` и `content_parser_madelineproto.log`.
 
 
 Плагин "Content Parser" предназначен для автоматического парсинга контента из различных источников
@@ -133,5 +134,3 @@ PHP: Версия PHP 8.0 или выше (PHP 8.2+ рекомендуется �
 
 Плагин полностью совместим с мультисайт конфигурацией NGCMS.
 Автоматическая нормализация путей для загружаемых файлов.
-
-

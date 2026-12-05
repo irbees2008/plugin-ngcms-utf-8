@@ -9,22 +9,24 @@ $isAjaxRequest = isset($_GET['action']) && in_array($_GET['action'], ['check_tel
 $isPluginRoute = isset($_POST['actionName']) || isset($_POST['source']); // Парсинг через /plugin/content_parser/
 
 if ($isAjaxRequest || $isPluginRoute) {
+    $logDir = root . 'cache/logs';
+    if (!is_dir($logDir) && !mkdir($logDir, 0755, true) && !is_dir($logDir)) {
+        throw new RuntimeException('Unable to create Content Parser log directory: ' . $logDir);
+    }
     error_reporting(E_ALL);
     ini_set('display_errors', 0); // ВЫКЛЮЧЕНО - чтобы не портить JSON
     ini_set('log_errors', 1);
-    ini_set('error_log', __DIR__ . '/telegram_php_errors.log');
+    ini_set('error_log', root . 'cache/logs/content_parser_php_errors.log');
 
     // Регистрируем error handler для подавления любых ошибок после JSON вывода
     set_error_handler(function ($errno, $errstr, $errfile, $errline) {
-        error_log("[$errno] $errstr in $errfile:$errline", 3, __DIR__ . '/telegram_php_errors.log');
+        error_log("[$errno] $errstr in $errfile:$errline", 3, root . 'cache/logs/content_parser_php_errors.log');
         return true; // Не передавать ошибку стандартному обработчику
     });
 
     // ОТЛАДКА: Логируем вызов
     if ($isPluginRoute) {
         error_log("=== PLUGIN ROUTE CALLED ===");
-        error_log("POST: " . json_encode($_POST));
-        error_log("GET: " . json_encode($_GET));
     }
 }
 
@@ -563,7 +565,7 @@ switch ($_REQUEST['action'] ?? '') {
     case 'start_telegram_auth':
         @ob_clean(); // Очистка буфера вывода
         header('Content-Type: application/json');
-        $logFile = __DIR__ . '/telegram_auth_debug.log';
+        $logFile = root . 'cache/logs/content_parser_telegram_auth_debug.log';
         file_put_contents($logFile, date('[Y-m-d H:i:s] ') . "=== START AUTH REQUEST ===\n", FILE_APPEND);
 
         try {

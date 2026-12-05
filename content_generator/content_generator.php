@@ -196,7 +196,7 @@ function plugin_content_generator()
 			]
 		]);
 	} catch (Exception $e) {
-		error_log("Ошибка в plugin_content_generator: " . $e->getMessage());
+		logger("Ошибка в plugin_content_generator: " . $e->getMessage(), 'error', 'content_generator.log');
 		echo json_encode(['error' => $e->getMessage()]);
 	}
 	exit();

@@ -1,4 +1,4 @@
-<script src="{{ admin_url }}/plugins/update_to_git/tpl/script.js?v=0.05" charset="utf-8"></script>
+<script src="{{ admin_url }}/plugins/update_to_git/tpl/script.js?v=0.07" charset="utf-8"></script>
 
 <div class="container-fluid">
     <div class="row mb-2">

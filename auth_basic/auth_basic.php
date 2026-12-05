@@ -20,6 +20,30 @@ global $AUTH_METHOD;
 
 class auth_basic extends CoreAuthPlugin
 {
+	private function validateSSOAuth($cookie, $userId)
+	{
+		global $ngSSOValidateAuth;
+		if (!is_callable($ngSSOValidateAuth ?? null)) {
+			logger('SSO authentication validator is unavailable', 'error', 'auth_basic.log');
+			return false;
+		}
+		$valid = $ngSSOValidateAuth($cookie, $userId) === true;
+		if (!$valid) {
+			logger('SSO authentication binding rejected', 'warning', 'auth_basic.log');
+		}
+		return $valid;
+	}
+
+	private function sessionCondition($cookie)
+	{
+		global $mysql;
+		$condition = 'authcookie = ' . db_squote($cookie);
+		if ($mysql->getDbType() === 'sqlite') {
+			return 'rowid IN (SELECT rowid FROM ' . uprefix . '_users_sessions WHERE ' . $condition . ' LIMIT 1)';
+		}
+		return $condition . ' LIMIT 1';
+	}
+
 	// Авторизация пользователя
 	public function login($auto_scan = 1, $username = '', $password = '')
 	{
@@ -49,23 +73,31 @@ class auth_basic extends CoreAuthPlugin
 	}
 
 	// Сохранение авторизации (cookie + запись в сессии пользователей)
-	public function save_auth($dbrow)
+	public function save_auth($dbrow, $ssoToken = null)
 	{
-		global $mysql, $ip, $config, $ngCookieDomain;
+		global $mysql, $ip, $config, $ngCookieDomain, $ngAuthCookieName;
 		if (!is_array($dbrow) || empty($dbrow['id'])) {
 			return false;
 		}
-		$auth_cookie = substr(md5(uniqid(mt_rand(), true)), 0, 16);
+		if ($ssoToken !== null &&
+			(!is_string($ssoToken) || !preg_match('/\Asso[0-9a-f]{32}\z/D', $ssoToken) ||
+				!$this->validateSSOAuth($ssoToken, (int) $dbrow['id']))) {
+			throw new RuntimeException('SSO authentication binding is invalid');
+		}
+		$auth_cookie = $ssoToken ?? bin2hex(random_bytes(16));
 		// Удаляем старую сессию если была
 		if (isset($_COOKIE['zz_auth']) && $_COOKIE['zz_auth']) {
-			$mysql->query('DELETE FROM ' . uprefix . '_users_sessions WHERE authcookie = ' . db_squote($_COOKIE['zz_auth']) . ' LIMIT 1');
+			$mysql->query('DELETE FROM ' . uprefix . '_users_sessions WHERE ' . $this->sessionCondition($_COOKIE['zz_auth']));
 		}
 		// Пишем новую сессию
-		$mysql->query('INSERT INTO ' . uprefix . '_users_sessions (userID, ip, last, authcookie) VALUES (' . db_squote($dbrow['id']) . ', ' . db_squote($ip) . ', ' . db_squote(time()) . ', ' . db_squote($auth_cookie) . ')');
+		$inserted = $mysql->query('INSERT INTO ' . uprefix . '_users_sessions (userID, ip, last, authcookie) VALUES (' . db_squote($dbrow['id']) . ', ' . db_squote($ip) . ', ' . db_squote(time()) . ', ' . db_squote($auth_cookie) . ')');
+		if ($ssoToken !== null && ($inserted === false || $inserted === null)) {
+			throw new RuntimeException('Cannot save the local SSO session');
+		}
 		// Куки ("remember" даёт длинный срок хранения)
 		$expires = $config['remember'] ? (time() + 3600 * 24 * 365) : 0;
 		$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
-		@setcookie('zz_auth', $auth_cookie, [
+		$cookieSaved = @setcookie($ngAuthCookieName, $auth_cookie, [
 			'expires'  => $expires,
 			'path'     => '/',
 			'domain'   => isset($ngCookieDomain) && $ngCookieDomain !== '' ? $ngCookieDomain : null,
@@ -73,8 +105,18 @@ class auth_basic extends CoreAuthPlugin
 			'httponly' => true,
 			'samesite' => $isHttps ? 'None' : 'Lax',
 		]);
+		if ($ssoToken !== null && !$cookieSaved) {
+			$mysql->query('DELETE FROM ' . uprefix . '_users_sessions WHERE ' . $this->sessionCondition($auth_cookie));
+			throw new RuntimeException('Cannot set the SSO authentication cookie');
+		}
 		// На всякий случай кладём в сессию ID пользователя
 		$_SESSION['auth_user_id'] = $dbrow['id'];
+		if ($ssoToken !== null) {
+			$_SESSION['ng_sso_auth'] = true;
+		} else {
+			unset($_SESSION['ng_sso_auth']);
+		}
+		unset($_SESSION['ng_sso_auto_suppressed']);
 
 		logger('Auth session saved: user_id=' . $dbrow['id'] . ', ip=' . get_ip() . ', remember=' . ($config['remember'] ? 'yes' : 'no'), 'info', 'auth_basic.log');
 		return true;
@@ -85,16 +127,28 @@ class auth_basic extends CoreAuthPlugin
 	{
 		global $mysql;
 		$auth_cookie = isset($_COOKIE['zz_auth']) ? $_COOKIE['zz_auth'] : '';
+		if (!is_string($auth_cookie)) {
+			logger('Invalid authentication cookie', 'warning', 'auth_basic.log');
+			return false;
+		}
 		$userID = null;
 		if ($auth_cookie) {
 			$srow = $mysql->record('SELECT * FROM ' . uprefix . '_users_sessions WHERE authcookie = ' . db_squote($auth_cookie) . ' LIMIT 1');
 			if (is_array($srow)) {
 				$userID = intval($srow['userID']);
-				// Обновляем таймстамп последней активности
-				$mysql->query('UPDATE ' . uprefix . '_users_sessions SET last = ' . db_squote(time()) . ' WHERE authcookie = ' . db_squote($auth_cookie) . ' LIMIT 1');
 			}
 		}
-		if (!$userID && isset($_SESSION['auth_user_id'])) {
+		$isSSO = str_starts_with($auth_cookie, 'sso') || !empty($_SESSION['ng_sso_auth']);
+		if ($isSSO && (!$userID || !str_starts_with($auth_cookie, 'sso') ||
+			!$this->validateSSOAuth($auth_cookie, $userID))) {
+			unset($_SESSION['auth_user_id']);
+			$_SESSION['ng_sso_auto_suppressed'] = true;
+			return false;
+		}
+		if ($userID && $auth_cookie) {
+			$mysql->query('UPDATE ' . uprefix . '_users_sessions SET last = ' . db_squote(time()) . ' WHERE ' . $this->sessionCondition($auth_cookie));
+		}
+		if (!$userID && !$isSSO && isset($_SESSION['auth_user_id'])) {
 			$userID = intval($_SESSION['auth_user_id']);
 		}
 		if (!$userID) {
@@ -111,11 +165,20 @@ class auth_basic extends CoreAuthPlugin
 	// Сброс авторизации
 	public function drop_auth()
 	{
-		global $mysql, $userROW, $ngCookieDomain;
+		global $mysql, $userROW, $ngCookieDomain, $ngAuthCookieName, $ngSSORevokeAuth;
 		if (isset($_COOKIE['zz_auth']) && $_COOKIE['zz_auth']) {
-			$mysql->query('DELETE FROM ' . uprefix . '_users_sessions WHERE authcookie = ' . db_squote($_COOKIE['zz_auth']) . ' LIMIT 1');
+			if (!is_string($_COOKIE['zz_auth'])) {
+				throw new RuntimeException('Invalid authentication cookie');
+			}
+			if (str_starts_with($_COOKIE['zz_auth'], 'sso')) {
+				if (!is_callable($ngSSORevokeAuth ?? null) ||
+					$ngSSORevokeAuth($_COOKIE['zz_auth']) !== true) {
+					throw new RuntimeException('Unable to revoke the SSO session');
+				}
+			}
+			$mysql->query('DELETE FROM ' . uprefix . '_users_sessions WHERE ' . $this->sessionCondition($_COOKIE['zz_auth']));
 			$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
-			@setcookie('zz_auth', '', [
+			@setcookie($ngAuthCookieName, '', [
 				'expires'  => time() - 3600 * 24 * 365,
 				'path'     => '/',
 				'domain'   => isset($ngCookieDomain) && $ngCookieDomain !== '' ? $ngCookieDomain : null,
@@ -124,7 +187,8 @@ class auth_basic extends CoreAuthPlugin
 				'samesite' => $isHttps ? 'None' : 'Lax',
 			]);
 		}
-		unset($_SESSION['auth_user_id']);
+		unset($_SESSION['auth_user_id'], $_SESSION['ng_sso_auth']);
+		$_SESSION['ng_sso_auto_suppressed'] = true;
 
 		logger('User logged out: user_id=' . ($userROW['id'] ?? 'unknown') . ', ip=' . get_ip(), 'info', 'auth_basic.log');
 		return true;
@@ -297,7 +361,7 @@ class auth_basic extends CoreAuthPlugin
 					}
 				}
 				$sql = 'INSERT INTO ' . uprefix . '_users (' . implode(',', $cols) . ') VALUES (' . implode(',', $vals) . ')';
-				@file_put_contents(root . '/engine/trash/register_error.log', date('c') . "\tTYPE0_PRE\tSQL=" . $sql . "\n", FILE_APPEND);
+				logger('Registration insert: TYPE0', 'debug', 'auth_basic.log');
 				$mysql->query($sql);
 				$userid = $mysql->lastid('users');
 				// Перенос уведомления в flash, чтобы показать после редиректа
@@ -328,7 +392,7 @@ class auth_basic extends CoreAuthPlugin
 					}
 				}
 				$sql = 'INSERT INTO ' . uprefix . '_users (' . implode(',', $cols) . ') VALUES (' . implode(',', $vals) . ')';
-				@file_put_contents(root . '/engine/trash/register_error.log', date('c') . "\tTYPE1_PRE\tSQL=" . $sql . "\n", FILE_APPEND);
+				logger('Registration insert: TYPE1', 'debug', 'auth_basic.log');
 				$mysql->query($sql);
 				$userid = $mysql->lastid('users');
 				$tvars['vars'] = array('login' => $values['login'], 'home' => home, 'password' => $newpassword);
@@ -366,7 +430,7 @@ class auth_basic extends CoreAuthPlugin
 					}
 				}
 				$sql = 'INSERT INTO ' . uprefix . '_users (' . implode(',', $cols) . ') VALUES (' . implode(',', $vals) . ')';
-				@file_put_contents(root . '/engine/trash/register_error.log', date('c') . "\tTYPE2_PRE\tSQL=" . $sql . "\n", FILE_APPEND);
+				logger('Registration insert: TYPE2', 'debug', 'auth_basic.log');
 				$mysql->query($sql);
 				$userid = $mysql->lastid('users');
 				$link = generatePluginLink('core', 'activation', array('userid' => $userid, 'code' => $actcode), array(), false, true);
@@ -402,7 +466,7 @@ class auth_basic extends CoreAuthPlugin
 					}
 				}
 				$sql = 'INSERT INTO ' . uprefix . '_users (' . implode(',', $cols) . ') VALUES (' . implode(',', $vals) . ')';
-				@file_put_contents(root . '/engine/trash/register_error.log', date('c') . "\tTYPE3_PRE\tSQL=" . $sql . "\n", FILE_APPEND);
+				logger('Registration insert: TYPE3', 'debug', 'auth_basic.log');
 				$mysql->query($sql);
 				$userid = $mysql->lastid('users');
 				$tvars['vars'] = array('login' => $values['login'], 'home' => home, 'password' => $values['password']);
@@ -439,7 +503,7 @@ class auth_basic extends CoreAuthPlugin
 					}
 				}
 				$sql = 'INSERT INTO ' . uprefix . '_users (' . implode(',', $cols) . ') VALUES (' . implode(',', $vals) . ')';
-				@file_put_contents(root . '/engine/trash/register_error.log', date('c') . "\tTYPE4_PRE\tSQL=" . $sql . "\n", FILE_APPEND);
+				logger('Registration insert: TYPE4', 'debug', 'auth_basic.log');
 				$mysql->query($sql);
 				$userid = $mysql->lastid('users');
 				$link = generatePluginLink('core', 'activation', array('userid' => $userid, 'code' => $actcode), array(), false, true);
