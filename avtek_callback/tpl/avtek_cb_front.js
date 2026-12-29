@@ -63,14 +63,14 @@
     var resultBox = ensureResultBox(form);
     resultBox.textContent = '';
 
-    disableForm(form, true);
-
     try {
+      var formData = new FormData(form);
+      disableForm(form, true);
       var resp = await fetch(url.toString(), {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        body: new FormData(form)
+        body: formData
       });
 
       var text = await resp.text();

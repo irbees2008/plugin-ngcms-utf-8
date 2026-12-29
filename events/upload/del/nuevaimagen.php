@@ -1,3 +1,7 @@
+<?php
+http_response_code(410);
+exit;
+?>
 <script type="text/javascript" src="/engine/plugins/zboard/upload/js/nuevaimagen.js"></script>
 
 <form>

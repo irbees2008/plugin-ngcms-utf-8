@@ -14,6 +14,7 @@ if ($_REQUEST['action'] == 'commit') {
 		plugin_mark_deinstalled($plugin);
 	}
 } else {
-	$text = 'Cейчас плагин будет удален';
+	LoadPluginLang('blokmanager', 'config', '', '', ':');
+	$text = $lang['blokmanager:uninstall_confirm'];
 	generate_install_page('blokmanager', $text, 'deinstall');
 }

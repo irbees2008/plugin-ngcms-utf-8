@@ -1,63 +1,41 @@
-<fieldset>
-<legend><b>{l_blokmanager:general_legend}</b></legend>
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="100%" class="contentEntry1" align="center">
-<input type="button" onmousedown="javascript:window.location.href='{admin_url}/admin.php?mod=extra-config&plugin=blokmanager&action=clear_cash'" value="{l_blokmanager:button_clear_cash}" class="navbutton" />
-</td>
-</tr>
-</table>
-</fieldset>
+<div class="card">
+  <div class="card-header"><strong>{l_blokmanager:general_legend}</strong></div>
+  <div class="card-body">{clear_button}</div>
+</div>
 [locationlist]
-<fieldset>
-<legend><b>{l_blokmanager:general_bloklocation}</b></legend>
-<form action="?mod=extra-config&plugin=blokmanager&action=save_bloklocation" method="post">
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="50%" class="contentEntry1" align="left">{l_blokmanager:general_bloklocation_desc}
-</td>
-<td width="50%" class="contentEntry1" align="left"><textarea name="blocation" cols="70" rows="10">{locationlist}</textarea></td>
-</tr>
-<tr>
-<td width="50%" class="contentEntry1" align="left">{l_blokmanager:general_onoffckeditor_desc}
-</td>
-<td width="50%" class="contentEntry1" align="left">{сkonoffos}</td>
-</tr>
-<tr>
-<td width="100%" class="contentEntry1" align="center" colspan="2">
-<input type="submit" value="{l_blokmanager:button_setlocation}" class="navbutton" />
-</td>
-</tr>
-</table>
+<form action="?mod=extra-config&amp;plugin=blokmanager&amp;action=save_bloklocation" method="post">
+  <input type="hidden" name="token" value="{token}">
+  <div class="card">
+    <div class="card-header"><strong>{l_blokmanager:general_bloklocation}</strong></div>
+    <div class="card-body">
+      <div class="form-group mb-0">
+        <label for="blocation"><strong>{l_blokmanager:general_bloklocation_label}</strong></label>
+        <div id="blocation-help" class="text-muted mb-2">{l_blokmanager:general_bloklocation_desc}</div>
+        <textarea id="blocation" name="blocation" rows="6" class="form-control" aria-describedby="blocation-help">{locationlist}</textarea>
+      </div>
+    </div>
+  </div>
+  <div class="mb-3"><button type="submit" class="btn btn-success">{l_blokmanager:button_setlocation}</button></div>
 </form>
-</fieldset>
-<fieldset>
-<legend><b>{l_blokmanager:general_deftemplates}</b></legend>
-<form action="?mod=extra-config&plugin=blokmanager&action=save_deftemplates" method="post">
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="50%" class="contentEntry1" align="left">{l_blokmanager:general_defblokouter}
-</td>
-<td width="50%" class="contentEntry1" align="left"><textarea name="defblokouter" cols="70" rows="10">{defblokouter}</textarea></td>
-</tr>
-<tr>
-<td width="50%" class="contentEntry1" align="left">{l_blokmanager:general_defmenurow}
-</td>
-<td width="50%" class="contentEntry1" align="left"><textarea name="defmenurow" cols="70" rows="10">{defmenurow}</textarea></td>
-</tr>
-<tr>
-<td width="100%" class="contentEntry1" align="center" colspan="2">
-<input type="submit" value="{l_blokmanager:button_setlocation}" class="navbutton" />
-</td>
-</tr>
-</table></form>
-</fieldset>
+<form action="?mod=extra-config&amp;plugin=blokmanager&amp;action=save_deftemplates" method="post">
+  <input type="hidden" name="token" value="{token}">
+  <div class="card">
+    <div class="card-header"><strong>{l_blokmanager:general_deftemplates}</strong></div>
+    <div class="card-body">
+      <div class="form-group mb-4">
+        <label for="defblokouter"><strong>{l_blokmanager:general_defblokouter_label}</strong></label>
+        <div id="defblokouter-help" class="text-muted mb-2">{l_blokmanager:general_defblokouter}</div>
+        <textarea id="defblokouter" name="defblokouter" rows="6" class="form-control" aria-describedby="defblokouter-help">{defblokouter}</textarea>
+      </div>
+      <hr class="my-4">
+      <div class="form-group mb-0">
+        <label for="defmenurow"><strong>{l_blokmanager:menutemplate}</strong></label>
+        <p id="defmenurow-help" class="text-muted mb-2">{l_blokmanager:menutemplate_intro}</p>
+        <textarea id="defmenurow" name="defmenurow" rows="6" class="form-control" aria-describedby="defmenurow-help">{defmenurow}</textarea>
+        <div class="mt-3">{l_blokmanager:menutemplate_d}</div>
+      </div>
+    </div>
+  </div>
+  <div class="mt-3"><button type="submit" class="btn btn-success">{l_blokmanager:button_setlocation}</button></div>
+</form>
 [/locationlist]
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr><td width="100%" colspan="2">&nbsp;</td></tr>
-<tr>
-<td width="100%" colspan="2" class="contentEdit" align="center">
-&nbsp;
-</td>
-</tr>
-</table>

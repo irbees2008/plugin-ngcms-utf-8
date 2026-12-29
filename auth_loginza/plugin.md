@@ -14,7 +14,7 @@ author_uri: "http://digitalplace.ru/"
 uri: "http://no_url.com/"
 information: "Аутентификация через Google, Yandex, Twitter, Facebook и т.д."
 ---
-
+# Плагин устарел !!!
 # =========================================================================== #
 # NG CMS // Плагины // auth_loginza - авторизация через OpenID/oAuth/OpenAPI  #
 # =========================================================================== #
@@ -133,3 +133,4 @@ style=&quot;width:359px;height:300px;&quot; scrolling=&quot;no&quot; frameborder
   даем зеленый свет, привязываем аккаунт и показываем содержимое append.account.tpl
   Если кто-то уже зарегистрировался с этой учетной записи, то показываем
   append.account.error.tpl
+# Плагин устарел !!!

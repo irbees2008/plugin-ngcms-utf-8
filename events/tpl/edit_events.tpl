@@ -9,6 +9,7 @@
      Редактирование события
 	</div><br/>
 	<form method="post" action="" class="comment-form" name="form" enctype="multipart/form-data">
+			<input type="hidden" name="token" value="{{token|e}}">
 			<section class="profile-section">
 
 				<div class="line" style="width: 200px;">
@@ -29,27 +30,27 @@
 			    </div>
 				<div class="line">
 					<span class="label">Куда едем:</span>
-					<input type="text" class="form-control" class="text_input" name="announce_name_edit" id="announce_name_edit" value="{{announce_name}}" />
+					<input type="text" class="form-control" class="text_input" name="announce_name_edit" id="announce_name_edit" value="{{announce_name|e}}" />
 		    		<div class="clear"></div>
 			    </div>
 				<div class="line">
 					<span class="label">Место сбора:</span>
-					<input type="text" class="form-control" class="text_input" name="announce_place_edit" id="announce_place_edit" value="{{announce_place}}" />
+					<input type="text" class="form-control" class="text_input" name="announce_place_edit" id="announce_place_edit" value="{{announce_place|e}}" />
 		    		<div class="clear"></div>
 			    </div>
 				<div class="line">
 					<span class="label">Время сбора:</span>
-					<input type="text" class="form-control" class="text_input time ui-timepicker-input" name="announce_timepicker_edit" id="announce_timepicker_edit" autocomplete="off" value="{{time}}" />
+					<input type="text" class="form-control" class="text_input time ui-timepicker-input" name="announce_timepicker_edit" id="announce_timepicker_edit" autocomplete="off" value="{{time|e}}" />
 		    		<div class="clear"></div>
 			    </div>
 				<div class="line">
 					<span class="label">Дата:</span>
-					<input type="text" class="form-control" class="text_input datepicker" name="announce_datepicker_edit" id="announce_datepicker_edit" value="{{date}}">
+					<input type="text" class="form-control" class="text_input datepicker" name="announce_datepicker_edit" id="announce_datepicker_edit" value="{{date|e}}">
 		    		<div class="clear"></div>
 			    </div>
 				<div class="line">
 					<span class="label last">Доп-ая информация:</span>
-					<textarea name="announce_description_edit" id="announce_description_edit">{{announce_description}}</textarea>
+					<textarea name="announce_description_edit" id="announce_description_edit">{{announce_description|e}}</textarea>
 			    </div>
 
 				<span class="submit"><button name="submit" type="submit" tabindex="5">Отправить</button></span>

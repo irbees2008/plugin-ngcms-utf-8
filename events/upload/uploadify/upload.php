@@ -1,4 +1,6 @@
 <?php
+http_response_code(410);
+exit;
 // JQuery File Upload Plugin v1.4.1 by RonnieSan - (C)2009 Ronnie Garcia
 if (!empty($_FILES)) {
 	$tempFile = $_FILES['Filedata']['tmp_name'];

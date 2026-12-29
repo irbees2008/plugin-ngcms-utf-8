@@ -1,15 +1,17 @@
-<table width="97%" class="content" border="0" cellspacing="0" cellpadding="0" align="center">
-<tr align="center" width="100%" class="contHead">
-<td width="10%">&#160;</td>
-<td width="15%">{l_blokmanager:name}</td>
-<td>{l_blokmanager:description}</td>
-<td width="10%">{l_blokmanager:type}</td>
-<td width="10%" align="center">{l_blokmanager:online}</td>
-<td width="15%" align="center">{l_blokmanager:action}</td>
-</tr>
-{entries}
-<tr><td width="100%" colspan="7">&nbsp;</td></tr>
-<tr>
-<td width="100%" colspan="7" class="contentEdit" align="center">&nbsp;</td>
-</tr>
-</table>
+<div class="card">
+  <div class="card-body table-responsive">
+    <table class="table table-sm table-striped table-hover">
+      <thead class="thead-dark">
+        <tr>
+          <th scope="col"></th>
+          <th scope="col">{l_blokmanager:name}</th>
+          <th scope="col">{l_blokmanager:description}</th>
+          <th scope="col">{l_blokmanager:type}</th>
+          <th scope="col">{l_blokmanager:online}</th>
+          <th scope="col">{l_blokmanager:action}</th>
+        </tr>
+      </thead>
+      <tbody>{entries}</tbody>
+    </table>
+  </div>
+</div>

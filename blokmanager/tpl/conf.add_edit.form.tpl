@@ -1,6 +1,3 @@
-[isck]<script type="text/javascript" src="{admin_url}/ckeditor/ckeditor.js"></script>
-<script type="text/javascript"  src="{admin_url}/AjexFileManager/ajex.js"></script>
-[/isck]
 <script language="javascript" type="text/javascript">
 function clx(val) {
  document.getElementById('type_menu').style.display = (val == '3')?'block':'none';
@@ -10,130 +7,98 @@ function clx(val) {
 </script>
 
 <form method="post" action="admin.php?mod=extra-config&amp;plugin=blokmanager&amp;action=[add]add_submit[/add][edit]edit_submit[/edit]">
+<input type="hidden" name="token" value="{token}">
 <input type="hidden" name="id" value="[add]0[/add][edit]{id}[/edit]" />
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="50%" class="contentEntry1">{l_blokmanager:name}<br /><small>{l_blokmanager:name_d}</small></td>
-<td width="50%" class="contentEntry2"><select name="name">{locationlist}</select></td>
-</tr>
-<tr>
-<td width="50%" class="contentEntry1">{l_blokmanager:description}<br /><small>{l_blokmanager:description_d}</small></td>
-<td width="50%" class="contentEntry2"><input type="text" class="form-control" size="80" name="description"[edit] value="{description}"[/edit] /></td>
-</tr>
-<tr>
-<td width="50%" class="contentEntry1">{l_blokmanager:type}<br /><small>{l_blokmanager:type_d}</small></td>
-<td width="50%" class="contentEntry2"><select id="type" name="type" onclick="clx(this.value);" onchange="clx(this.value);">{type_list}</select></td>
-</tr></table>
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="30%" class="contentEntry1">{l_blokmanager:location}<br /><small>{l_blokmanager:location_d}</small></td>
-<td width="70%" class="contentEntry2"><input type="button" class="button" value='{l_blokmanager:location_dell}' onClick="RemoveBlok();return false;" />&nbsp;
-<input type="button" class="button" value='{l_blokmanager:location_add}' onClick="AddBlok();return false;" /><br />
-<table id="blokup" align="left">[edit]{location_list}[/edit]</table>
-</td>
-</tr></table><table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="50%" class="contentEntry1">{l_blokmanager:state}<br /><small>{l_blokmanager:state_d}</small></td>
-<td width="50%" class="contentEntry2">{state_list}</td>
-</tr>
-</table><br />
-<fieldset id="type_datarotate">
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="50%" class="contentEntry1">{l_blokmanager:period}<br /><small>{l_blokmanager:period_d}</small></td>
-<td width="50%" class="contentEntry2"><input type="period" size="10" name="period"[edit] value="{period}"[/edit] /></td>
-</tr>
-<tr>
-<td width="50%" class="contentEntry1">{l_blokmanager:start_viewperiod}<br /><small> {l_blokmanager:start_viewperiod_d} </small></td>
-<td width="50%" class="contentEntry2"><input type="text" class="form-control" size="60" name="start_viewperiod"[edit]    value="{start_viewperiod}"[/edit] /></td>
-</tr>
-<tr>
-<td width="100%" colspan="2" class="contentEntry1">{l_blokmanager:changeinfo}<br /><small>{l_blokmanager:changeinfo_d}</small></td></tr>
-<tr>
-<td width="100%" colspan="2" class="contentEntry2"><TEXTAREA class="editor2" id="editor2" NAME="blokchangecode" COLS="150" ROWS="20">[edit]{blokchangecode}[/edit]</TEXTAREA>[isck]
-<script type="text/javascript">
-var ckeditor = CKEDITOR.replace('editor2');
-AjexFileManager.init({
-	returnTo: 'ckeditor',
-	editor: ckeditor,
-	skin: 'light'
-});
-</script>[/isck]</td>
-</tr>
-</table>
-</fieldset>
-<fieldset id="type_menu">
-<table  border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="50%" class="contentEntry1">{l_blokmanager:menu}<br /><small>{l_blokmanager:choosemenu}</small></td>
-<td width="50%" class="contentEntry2"><select id="menulist" name="menulist">{menu_list}</select></td>
-</tr>
-</table>
-</fieldset>
-</fieldset>
-<fieldset id="type_nomenu">
-<legend><b>{l_blokmanager:sched_legend}</b></legend>
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="50%" class="contentEntry1">{l_blokmanager:start_view}<br /><small>{l_blokmanager:start_view_d}</small></td>
-<td width="50%" class="contentEntry2"><input type="text" class="form-control" size="80" name="start_view"[edit] value="{start_view}"[/edit] /></td>
-</tr>
-<tr>
-<td width="50%" class="contentEntry1">{l_blokmanager:end_view}<br /><small>{l_blokmanager:end_view_d}</small></td>
-<td width="50%" class="contentEntry2"><input type="text" class="form-control" size="80" name="end_view"[edit] value="{end_view}"[/edit] /></td>
-</tr>
-</table>
+<div class="card">
+<div class="card-body">
+<div class="mb-3 row">
+<label class="col-md-6 col-form-label" for="block-name">{l_blokmanager:name}<br /><small>{l_blokmanager:name_d}</small></label>
+<div class="col-md-6"><select id="block-name" class="form-control" name="name">{locationlist}</select></div>
+</div>
+<div class="mb-3 row">
+<label class="col-md-6 col-form-label" for="block-description">{l_blokmanager:description}<br /><small>{l_blokmanager:description_d}</small></label>
+<div class="col-md-6"><input id="block-description" type="text" class="form-control" name="description"[edit] value="{description}"[/edit] /></div>
+</div>
+<div class="form-group">
+<label for="type"><strong>{l_blokmanager:type}</strong></label>
+<select id="type" class="form-control" name="type" aria-describedby="block-type-help" onclick="clx(this.value);" onchange="clx(this.value);">{type_list}</select>
+<div id="block-type-help" class="text-muted small mt-2">{l_blokmanager:type_d}</div>
+</div>
+<div class="mb-3 row">
+<div class="col-md-6 col-form-label">{l_blokmanager:location}<br /><small>{l_blokmanager:location_d}</small></div>
+<div class="col-md-6">
+<input type="button" class="btn btn-sm btn-outline-danger mb-2" value='{l_blokmanager:location_dell}' onClick="RemoveBlok();return false;" />
+<input type="button" class="btn btn-sm btn-outline-primary mb-2" value='{l_blokmanager:location_add}' onClick="AddBlok();return false;" />
+<div class="table-responsive"><table id="blokup" class="table table-sm">[edit]{location_list}[/edit]</table></div>
+</div>
+</div>
+<div class="row">
+<div class="col-md-6 col-form-label">{l_blokmanager:state}<br /><small>{l_blokmanager:state_d}</small></div>
+<div class="col-md-6">{state_list}</div>
+</div>
+</div>
+</div>
+<div class="card" id="type_datarotate">
+<div class="card-body">
+<div class="mb-3 row">
+<label class="col-md-6 col-form-label" for="block-period">{l_blokmanager:period}<br /><small>{l_blokmanager:period_d}</small></label>
+<div class="col-md-6"><input id="block-period" type="text" class="form-control" name="period"[edit] value="{period}"[/edit] /></div>
+</div>
+<div class="mb-3 row">
+<label class="col-md-6 col-form-label" for="block-start-period">{l_blokmanager:start_viewperiod}<br /><small>{l_blokmanager:start_viewperiod_d}</small></label>
+<div class="col-md-6"><input id="block-start-period" type="text" class="form-control block-datetime" name="start_viewperiod" autocomplete="off"[edit] value="{start_viewperiod}"[/edit] /></div>
+</div>
+<div class="mb-3">{l_blokmanager:changeinfo}<br /><small>{l_blokmanager:changeinfo_d}</small></div>
+<textarea class="form-control editor2" id="editor2" name="blokchangecode" rows="20">[edit]{blokchangecode}[/edit]</textarea>
+</div></div>
+<div class="card" id="type_menu">
+<div class="card-body">
+<div class="row">
+<label class="col-md-6 col-form-label" for="menulist">{l_blokmanager:menu}<br /><small>{l_blokmanager:choosemenu}</small></label>
+<div class="col-md-6"><select id="menulist" class="form-control" name="menulist">{menu_list}</select></div>
+</div>
+</div></div>
+<div class="card">
+<div class="card-header"><strong>{l_blokmanager:sched_legend}</strong></div>
+<div class="card-body">
+<div class="mb-3 row">
+<label class="col-md-6 col-form-label" for="block-start">{l_blokmanager:start_view}<br /><small>{l_blokmanager:start_view_d}</small></label>
+<div class="col-md-6"><input id="block-start" type="text" class="form-control block-datetime" name="start_view" autocomplete="off"[edit] value="{start_view}"[/edit] /></div>
+</div>
+<div class="row">
+<label class="col-md-6 col-form-label" for="block-end">{l_blokmanager:end_view}<br /><small>{l_blokmanager:end_view_d}</small></label>
+<div class="col-md-6"><input id="block-end" type="text" class="form-control block-datetime" name="end_view" autocomplete="off"[edit] value="{end_view}"[/edit] /></div>
+</div>
+</div></div>
+<div id="type_nomenu">
 [editcontent]
-<legend><b>{l_blokmanager:blokcode_legend}</b></legend>
-<table border="0" width="100%" cellspacing="0" cellpadding="0" >
-<tr>
-<td width="100%" class="contentEntry1" align="center"><TEXTAREA class="editor1" id="editor1" NAME="blokcode" COLS="150" ROWS="30" overflow="auto">[edit]{blokcode}[/edit]</TEXTAREA>[isck]
-<script type="text/javascript">
-var ckeditor = CKEDITOR.replace('editor1');
-
-AjexFileManager.init({
-	returnTo: 'ckeditor',
-	editor: ckeditor,
-	skin: 'light'
-});
-</script>[/isck]
-</td>
-</tr>
-</table>
-</fieldset>
+<div class="card">
+<div class="card-header"><strong>{l_blokmanager:blokcode_legend}</strong></div>
+<div class="card-body">
+<textarea class="form-control editor1" id="editor1" name="blokcode" rows="30">[edit]{blokcode}[/edit]</textarea>
+</div></div>
 [/editcontent]
+</div>
 [outerblok]
-<fieldset>
-<legend><b>{l_blokmanager:permission}</b></legend>
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="40%" class="contentEntry1" align="left">{l_blokmanager:permission_d}</td>
-<td width="60%" class="contentEntry1" align="left"> {permlist}
-</td>
-</tr>
-</table>
-</fieldset>
-<fieldset>
-<legend><b>{l_blokmanager:outer_blok_legend}</b></legend>
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr>
-<td width="40%" class="contentEntry1" align="left">{l_blokmanager:outerblok_top}</td>
-<td width="60%" class="contentEntry1" align="left"><TEXTAREA  NAME="outerblok" COLS="100" ROWS="18" overflow="auto">{outerblok}</TEXTAREA>
-</td>
-</tr>
-</table>
-</fieldset>
+<div class="card">
+<div class="card-header"><strong>{l_blokmanager:permission}</strong></div>
+<div class="card-body"><div class="row">
+<div class="col-md-6 col-form-label">{l_blokmanager:permission_d}</div>
+<div class="col-md-6">{permlist}</div>
+</div></div></div>
+<div class="card">
+<div class="card-header"><strong>{l_blokmanager:outer_blok_legend}</strong></div>
+<div class="card-body"><div class="row">
+<label class="col-md-6 col-form-label" for="block-outer">{l_blokmanager:outerblok_top}</label>
+<div class="col-md-6"><textarea id="block-outer" class="form-control" name="outerblok" rows="18">{outerblok}</textarea></div>
+</div></div></div>
 [/outerblok]
-<table border="0" width="100%" cellspacing="0" cellpadding="0">
-<tr><td width="100%" colspan="2">&nbsp;</td></tr>
-<tr>
-<td width="100%" colspan="2" class="contentEdit" align="center">
-<input type="submit" value="[add]{l_blokmanager:add_submit}[/add][edit]{l_blokmanager:edit_submit}[/edit]" class="button" />
-</td>
-</tr>
-</table>
+<div class="mt-3"><button type="submit" class="btn btn-success">[add]{l_blokmanager:add_submit}[/add][edit]{l_blokmanager:edit_submit}[/edit]</button></div>
 </form>
 <script type="text/javascript">
+$(function () {
+	$('.block-datetime').datetimepicker({format: 'Y.m.d H:i', validateOnBlur: false});
+});
 clx('{type}');
 document.getElementById('type').value = '{type}';
 document.getElementById('menulist').value = '{menuid}';
@@ -150,9 +115,9 @@ function AddBlok() {
 	cellRight = row.insertCell(1);
 	cellRight.setAttribute('align', 'left');
 
-	var el = '<select name="location[' + iteration + '][mode]" onchange="AddSubBlok(this, ' + iteration + ');"><option value=0>{l_blokmanager:around}</option><option value=1>{l_blokmanager:main}</option><option value=2>{l_blokmanager:not_main}</option><option value=3>{l_blokmanager:category}</option><option value=4>{l_blokmanager:static}</option></select>';
+	var el = '<select class="form-control form-control-sm d-inline-block w-auto mr-2" name="location[' + iteration + '][mode]" onchange="AddSubBlok(this, ' + iteration + ');"><option value=0>{l_blokmanager:around}</option><option value=1>{l_blokmanager:main}</option><option value=2>{l_blokmanager:not_main}</option><option value=3>{l_blokmanager:category}</option><option value=4>{l_blokmanager:static}</option></select>';
 	cellRight.innerHTML += el;
-	el = '<select name="location[' + iteration + '][view]"><option value=0>{l_blokmanager:view}</option><option value=1>{l_blokmanager:not_view}</option></select>';
+	el = '<select class="form-control form-control-sm d-inline-block w-auto mr-2" name="location[' + iteration + '][view]"><option value=0>{l_blokmanager:view}</option><option value=1>{l_blokmanager:not_view}</option></select>';
 	cellRight.innerHTML += el;
 }
 function AddSubBlok(el, iteration){
@@ -172,10 +137,9 @@ function AddSubBlok(el, iteration){
 			{static_list}
 			break;
 	}
-	if (el.nextSibling.name == 'location[' + iteration + '][id]')
-		el.parentNode.removeChild(el.nextSibling);
-	if (el.nextSibling.name == 'location[' + iteration + '][recursiv]')
-		el.parentNode.removeChild(el.nextSibling);
+	while (el.nextElementSibling && (el.nextElementSibling.name == 'location[' + iteration + '][id]' ||
+		el.nextElementSibling.name == 'location[' + iteration + '][recursiv]'))
+		el.parentNode.removeChild(el.nextElementSibling);
 	if (subel)
 		el.parentNode.insertBefore(subel, el.nextSibling);
 	if (catsubel)
@@ -198,6 +162,7 @@ function createNamedElement(type, name) {
         element = document.createElement(type);
         element.setAttribute("name", name);
     }
+    element.className = 'form-control form-control-sm d-inline-block w-auto mr-2';
     return element;
 }
 </script>

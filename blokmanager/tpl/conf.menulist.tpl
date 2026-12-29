@@ -1,13 +1,17 @@
-<table width="97%" class="content" border="0" cellspacing="0" cellpadding="0" align="center">
-<tr><td width="100%" colspan="3">{l_blokmanager:aboutmenu}</td></tr>
-<tr align="center" width="100%" class="contHead">
-<td>{l_blokmanager:menuvar}</td>
-<td>{l_blokmanager:menuname}</td>
-<td>{l_blokmanager:manage}</td>
-</tr>
-{entries}
-<tr><td width="100%" colspan="4">&nbsp;</td></tr>
-<tr>
-<td width="100%" colspan="3" class="contentEdit" align="center">&nbsp;</td>
-</tr>
-</table>
+<div class="card">
+  <div class="card-body">
+    <p>{l_blokmanager:aboutmenu}</p>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped table-hover">
+        <thead class="thead-dark">
+          <tr>
+            <th scope="col">{l_blokmanager:menuvar}</th>
+            <th scope="col">{l_blokmanager:menuname}</th>
+            <th scope="col">{l_blokmanager:manage}</th>
+          </tr>
+        </thead>
+        <tbody>{entries}</tbody>
+      </table>
+    </div>
+  </div>
+</div>

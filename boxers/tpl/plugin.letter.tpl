@@ -1,5 +1,5 @@
 
 <br />
-<b>{letter}</b>
+<b>{{ letter|e }}</b>
 <br />
-{boxers}
+{{ boxers|raw }}

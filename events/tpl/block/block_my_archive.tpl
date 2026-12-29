@@ -25,7 +25,7 @@ $("#pagination_my_archive").jPages({
 		{% for entry in entries %}
 		<li>
 			<div class="my_event_item">
-				<a href="{{entry.fulllink}}" class="event_name">{{entry.announce_name}}</a>
+				<a href="{{entry.fulllink|e}}" class="event_name">{{entry.announce_name|e}}</a>
 			</div>
 		</li>
 		{% endfor %}

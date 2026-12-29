@@ -48,7 +48,7 @@ function plugin_downloadcounter_install($action) {
 		case 'autoapply':
 		case 'apply':
 			if (fixdb_plugin_install('downloadcounter', $db_update, 'install', ($action=='autoapply')?true:false)) {
-				plugin_mark_installed('downloadcounter');
+				return (bool)plugin_mark_installed('downloadcounter');
 			} else {
 				return false;
 			}

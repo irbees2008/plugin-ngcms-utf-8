@@ -1,4 +1,6 @@
 <?php
+http_response_code(410);
+exit;
 $rootpath = $_SERVER['DOCUMENT_ROOT'];
 @include_once $rootpath.'/engine/core.php';
 

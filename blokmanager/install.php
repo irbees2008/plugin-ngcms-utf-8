@@ -9,14 +9,18 @@ function plugin_blokmanager_install($action) {
 			'key' => 'primary key (`id`)',
 			'fields' => array(
 				array('action' => 'cmodify', 'name' => '`id`', 'type' => 'int(11)', 'params' => 'UNSIGNED NOT NULL AUTO_INCREMENT'),
-				array('action' => 'cmodify', 'name' => '`blokcode`', 'type' => 'text', 'params' => 'NOT NULL DEFAULT \'\''),
-				array('action' => 'cmodify', 'name' => '`outerblok`', 'type' => 'text', 'params' => 'NOT NULL DEFAULT \'\''),
+				array('action' => 'cmodify', 'name' => '`blokcode`', 'type' => 'text', 'params' => 'NOT NULL'),
+				array('action' => 'cmodify', 'name' => '`outerblok`', 'type' => 'text', 'params' => 'NOT NULL'),
 			)
 		)
 	);
 	
 	switch ($action) {
-		case 'confirm':generate_install_page('blokmanager', 'Cейчас плагин будет установлен');break;
+		case 'confirm':
+			global $lang;
+			LoadPluginLang('blokmanager', 'config', '', '', ':');
+			generate_install_page('blokmanager', $lang['blokmanager:install_confirm']);
+			break;
 		case 'autoapply':
 		case 'apply':
 			if (fixdb_plugin_install('blokmanager', $db_create, 'install', ($action=='autoapply')?true:false)) {

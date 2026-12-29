@@ -1,4 +1,6 @@
 <?php
+http_response_code(410);
+exit;
 /*
 Uploadify v2.1.4
 Release Date: November 8, 2010

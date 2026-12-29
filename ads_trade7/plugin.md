@@ -16,3 +16,4 @@ preinstall: "no"
 # TRADE7.RU tizer display
 
 Тизерная реклама trade7.ru
+# Плагин устарел !!!

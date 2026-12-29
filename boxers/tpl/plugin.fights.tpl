@@ -1,8 +1,8 @@
 <tr align=center>
-		<td><b>{number}</b></td>
-		<td>{date}</td>
-		<td align=left><img src="{flag}">  <a href='{boxer_link}'>{boxer_name}</a> </td>
-		<td>{photo}</td>
-		<td>{video}</td>
-		<td>{news}</td>
+		<td><b>{{ number|e }}</b></td>
+		<td>{{ date|e }}</td>
+		<td align=left><img src="{{ flag|e }}">  <a href='{{ boxer_link|e }}'>{{ boxer_name|e }}</a> </td>
+		<td>{{ photo|raw }}</td>
+		<td>{{ video|raw }}</td>
+		<td>{{ news|raw }}</td>
 </tr>

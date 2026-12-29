@@ -1,4 +1,4 @@
 <br />
-<b>{name}</b>
+<b>{{ name|raw }}</b>
 <br /><br />
-{entries}
+{{ entries|raw }}

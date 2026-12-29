@@ -25,7 +25,28 @@ function avtek_cb_http_post_json(string $url, array $payload, array $headers = [
     ];
 }
 
-function avtek_cb_send_to_crm(string $type, array $settings, array $lead): array {
+function avtek_cb_bitrix_fields(array $lead, array $fieldValues = []): array {
+    $data = $lead['data'] ?? [];
+    $name = $fieldValues['name'] ?? $data['Имя'] ?? $data['Name'] ?? '';
+    $fields = [
+        'TITLE' => (string)($lead['title'] ?? 'Заявка с сайта'),
+        'NAME' => is_scalar($name) ? (string)$name : '',
+        'PHONE' => [],
+        'EMAIL' => [],
+        'COMMENTS' => (string)($lead['message'] ?? ''),
+    ];
+    $phone = $fieldValues['phone'] ?? $data['Номер телефона +3'] ?? $data['Номер телефона'] ?? $data['Телефон'] ?? $data['Phone'] ?? '';
+    $email = $fieldValues['email'] ?? $data['Электронный адрес'] ?? $data['Єлектронный адрес'] ?? $data['Email'] ?? '';
+    if (is_scalar($phone) && (string)$phone !== '') {
+        $fields['PHONE'][] = ['VALUE' => (string)$phone, 'VALUE_TYPE' => 'WORK'];
+    }
+    if (is_scalar($email) && (string)$email !== '') {
+        $fields['EMAIL'][] = ['VALUE' => (string)$email, 'VALUE_TYPE' => 'WORK'];
+    }
+    return $fields;
+}
+
+function avtek_cb_send_to_crm(string $type, array $settings, array $lead, array $fieldValues = []): array {
     $type = trim(mb_strtolower($type, 'UTF-8'));
 
     // Универсальный режим: webhook на ваш обработчик (любой CRM / Zapier / Make / n8n)
@@ -48,23 +69,7 @@ function avtek_cb_send_to_crm(string $type, array $settings, array $lead): array
             return ['ok' => false, 'error' => 'Bitrix24 webhook URL is empty'];
         }
         // ожидаем url вида https://your.bitrix24.ua/rest/1/xxxx/crm.lead.add.json
-        $fields = [
-            'TITLE' => (string)($lead['title'] ?? 'Заявка с сайта'),
-            'NAME' => (string)($lead['data']['Имя'] ?? $lead['data']['Name'] ?? ''),
-            'PHONE' => [],
-            'EMAIL' => [],
-            'COMMENTS' => (string)($lead['message'] ?? ''),
-        ];
-        $phone = (string)($lead['data']['Номер телефона'] ?? $lead['data']['Телефон'] ?? $lead['data']['Phone'] ?? '');
-        if ($phone !== '') {
-            $fields['PHONE'][] = ['VALUE' => $phone, 'VALUE_TYPE' => 'WORK'];
-        }
-        $email = (string)($lead['data']['Єлектронный адрес'] ?? $lead['data']['Email'] ?? '');
-        if ($email !== '') {
-            $fields['EMAIL'][] = ['VALUE' => $email, 'VALUE_TYPE' => 'WORK'];
-        }
-
-        return avtek_cb_http_post_json($url, ['fields' => $fields]);
+        return avtek_cb_http_post_json($url, ['fields' => avtek_cb_bitrix_fields($lead, $fieldValues)]);
     }
 
     // Заготовки под расширение. Реальные OAuth-CRM (amoCRM/Zoho/Salesforce и т.п.)

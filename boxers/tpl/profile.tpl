@@ -5,7 +5,7 @@
         <div class="brt">
         </div>
         <div class="bct">
-           {full_name}</div>
+           {{ full_name|raw }}</div>
         <div class="clr">
         </div>
     </div>
@@ -18,47 +18,47 @@
 
 
 
-<div class="fooltext">    
+<div class="fooltext">
 <table border="0" cellpadding="5" cellspacing="5">
 <tbody>
 <tr>
 <td style="width: 280px;">
-<b>Прізвисько</b>: "{nickname}"
+<b>РџСЂС–Р·РІРёСЃСЊРєРѕ</b>: "{{ nickname|e }}"
 <br /><br />
-<b>Рекорд</b>: {wins} ({knockouts} ko's) + {defeats} + {draws}  = <b>{summary}</b>
+<b>Р РµРєРѕСЂРґ</b>: {{ wins|e }} ({{ knockouts|e }} ko's) + {{ defeats|e }} + {{ draws|e }}  = <b>{{ summary|e }}</b>
 <br /><br />
-<b>Позиції в рейтингах: </b>
+<b>РџРѕР·РёС†С–С— РІ СЂРµР№С‚РёРЅРіР°С…: </b>
 <br />
-{ratings_position}
+{{ ratings_position|raw }}
 <br />
-<b>Вагова категорія</b>:<br /> {weight}
+<b>Р’Р°РіРѕРІР° РєР°С‚РµРіРѕСЂС–СЏ</b>:<br /> {{ weight|raw }}
 <br /><br />
-<b>Країна</b>: <img src="{flag}"> {country}
+<b>РљСЂР°С—РЅР°</b>: <img src="{{ flag|e }}"> {{ country|e }}
 <br /><br />
-<b>Дата народження</b>: {birthday}
+<b>Р”Р°С‚Р° РЅР°СЂРѕРґР¶РµРЅРЅСЏ</b>: {{ birthday|e }}
 <br /><br />
-<b>Народився</b>: {hometown}
+<b>РќР°СЂРѕРґРёРІСЃСЏ</b>: {{ hometown|e }}
 <br /><br />
-<b>Ріст</b>: {height}
+<b>Р С–СЃС‚</b>: {{ height|e }}
 <br /><br />
-<b>Розмах рук</b>: {reach}
+<b>Р РѕР·РјР°С… СЂСѓРє</b>: {{ reach|e }}
 <br /><br />
-<b>Стійка</b>: {stance}
+<b>РЎС‚С–Р№РєР°</b>: {{ stance|e }}
 <br /><br />
-<b>Профдебют</b>:  {debut}
+<b>РџСЂРѕС„РґРµР±СЋС‚</b>:  {{ debut|e }}
 <br />
-Перемог: {wins}
+РџРµСЂРµРјРѕРі: {{ wins|e }}
 <br />
-Поразок: {defeats}
+РџРѕСЂР°Р·РѕРє: {{ defeats|e }}
 <br />
-Нічиїх: {draws}
+РќС–С‡РёС—С…: {{ draws|e }}
 <br />
-Нокаутів: {knockouts}
+РќРѕРєР°СѓС‚С–РІ: {{ knockouts|e }}
 <br /><br />
-<b>Boxrec ID</b>: <a href="http://www.boxrec.com/boxer_display.php?boxer_id={boxrecid}" target="_blank">{boxrecid}</a>
+<b>Boxrec ID</b>: <a href="http://www.boxrec.com/boxer_display.php?boxer_id={{ boxrecid|e }}" target="_blank">{{ boxrecid|e }}</a>
 <br />
 </td>
-<td style="width: 300px;"> <img width="300" src="{photo}">
+<td style="width: 300px;"> <img width="300" src="{{ photo|e }}">
 
 <br><br><p style="text-align: right;">
 <noindex><a target="_blank" http://serve.williamhill.com/promoRedirect?member=galeg&campaign=DEFAULT&channel=analyticarticles&zone=1475921146&lp=1469720444">
@@ -69,9 +69,9 @@
 </tbody>
 </table>
 <br /><br />
-<b>Всі новини по слову</b>: <a href="http://sportanalytic.com/plugin/tags/tag/?tag={full_name}">{full_name}</a>
+<b>Р’СЃС– РЅРѕРІРёРЅРё РїРѕ СЃР»РѕРІСѓ</b>: <a href="http://sportanalytic.com/plugin/tags/tag/?tag={{ full_name|raw }}">{{ full_name|raw }}</a>
 <br /><br />
- {biography}
+ {{ biography|raw }}
 </div>
 
 
@@ -94,7 +94,7 @@
                 <div class="bsr">
                 </div>
                 <div class="bsc">
-                    <a href="/plugin/boxers/">всі боксери</a></div>
+                    <a href="/plugin/boxers/">РІСЃС– Р±РѕРєСЃРµСЂРё</a></div>
                 <div class="clr">
                 </div>
             </div>

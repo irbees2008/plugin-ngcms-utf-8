@@ -13,7 +13,7 @@
 <label class="conl">Категории<br />
 <select id="cat" name="cat_id">
 <option value='0'>Все имеющиеся</option>
-{{ options }}
+{{ options|raw }}
 </select>
 <br />
 </label>
@@ -54,29 +54,33 @@
 					</td>
 					<!-- <th class="rank">1</th> -->
 					<td class="price">
-						<a href="{{entry.catlink}}" class="tag-{{entry.cid}}">{{entry.cat_name}}</a>
+						<a href="{{entry.catlink|e}}" class="tag-{{entry.cid|e}}">{{entry.cat_name|e}}</a>
 					</td>
 
 					<td class="disk-space">
-						<a href="{{ entry.fulllink }}">{{ entry.announce_name }}</a>
+						<a href="{{ entry.fulllink|e }}">{{ entry.announce_name|e }}</a>
 					</td>
 					<td class="bandwidth">
-						{{entry.announce_description|truncateHTML(30,'...')}}
+						{{entry.announce_description|striptags|truncateHTML(30,'...')|e}}
 					</td>
 					<td class="domain">
-						<a href="{{entry.ulink}}">{{entry.author}}</a>
+						<a href="{{entry.ulink|e}}">{{entry.author|e}}</a>
 					</td>
 				</tr>
 				{% else %}
 				<tr>
 					<td colspan="6" class="website">
-						По вашему запросу <b>{{get_url}}</b> ничего не найдено
+						{% if search_too_short %}
+						Поисковый запрос должен содержать не менее 3 символов.
+						{% else %}
+						По вашему запросу <b>{{get_url|e}}</b> ничего не найдено
+						{% endif %}
 					</td>
 				</tr>
 				{% endfor %}
 				<tr>
 					<td colspan="6" class="website">
-						<a href='{{home}}/plugin/events/search/'>Вернуться назад</a>
+						<a href='{{home|e}}/plugin/events/search/'>Вернуться назад</a>
 					</td>
 				</tr>
 				{% if (pages.true) %}

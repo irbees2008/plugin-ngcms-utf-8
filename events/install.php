@@ -7,16 +7,8 @@ if (!defined('NGCMS'))
 function plugin_events_install($action) {
 	global $lang, $mysql;
 	
-	if(!file_exists(dirname(dirname(dirname(dirname(__FILE__)))).'/uploads/events'))
-		if(!@mkdir(dirname(dirname(dirname(dirname(__FILE__)))).'/uploads/events/', 0777))
-			msg(array("type" => "error", "text" => "Критическая ошибка <br /> не удалось создать папку ".dirname(dirname(dirname(dirname(__FILE__)))).'/uploads/images/events'), 1);
-	
-	if(!file_exists(dirname(dirname(dirname(dirname(__FILE__)))).'/uploads/events/thumb'))
-		if(!@mkdir(dirname(dirname(dirname(dirname(__FILE__)))).'/uploads/events/thumb', 0777))
-			msg(array("type" => "error", "text" => "Критическая ошибка <br /> не удалось создать папку ".dirname(dirname(dirname(dirname(__FILE__)))).'/uploads/images/events/thumb'), 1);
-
 	if ($action != 'autoapply')
-		loadPluginLang('events', 'config', '', '', ':');
+		loadPluginLang('events', 'config', '', 'events', ':');
 	$db_update = array(
 	array(
 		'table'		=> 'events',
@@ -85,9 +77,20 @@ function plugin_events_install($action) {
 	switch ($action)
 	{
 		case 'confirm':
-			generate_install_page('events', file_get_contents(''));break;
+			generate_install_page('events', $lang['events:install'] ?? 'Будут созданы таблицы плагина.');
+			break;
 		case 'autoapply':
 		case 'apply':
+			$uploadDir = site_root . 'uploads/events';
+			$thumbDir = $uploadDir . DIRECTORY_SEPARATOR . 'thumb';
+			if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+				msg(['type' => 'error', 'text' => 'Не удалось создать каталог uploads/events.']);
+				return false;
+			}
+			if (!is_dir($thumbDir) && !mkdir($thumbDir, 0755, true) && !is_dir($thumbDir)) {
+				msg(['type' => 'error', 'text' => 'Не удалось создать каталог uploads/events/thumb.']);
+				return false;
+			}
 			if (fixdb_plugin_install('events', $db_update, 'install', ($action=='autoapply')?true:false)) {
 			
 					if(!$mysql->record('SHOW INDEX FROM '.prefix.'_events WHERE Key_name = \'announce_name\''))
@@ -96,7 +99,9 @@ function plugin_events_install($action) {
 					if(!$mysql->record('SHOW INDEX FROM '.prefix.'_events WHERE Key_name = \'announce_description\''))
 						$mysql->query('alter table '.prefix.'_events add FULLTEXT (announce_description)');
 			
-				plugin_mark_installed('events');
+				if (!plugin_mark_installed('events')) {
+					return false;
+				}
 			} else {
 				return false;
 			}

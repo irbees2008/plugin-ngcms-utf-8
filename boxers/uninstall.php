@@ -25,6 +25,10 @@ $db_update = array(
 		'table'		=>	'boxers_ratings_history',
 		'action'	=>	'drop',
 	),
+	array(
+		'table'		=>	'boxers_ratings_dates',
+		'action'	=>	'drop',
+	),
 	
 	array(
 		'table'		=>	'boxers_fights',

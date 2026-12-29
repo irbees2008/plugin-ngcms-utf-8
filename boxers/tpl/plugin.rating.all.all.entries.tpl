@@ -1,1 +1,1 @@
-<a href="{profile_link}">{full_name}</a>
+<a href="{{ profile_link|e }}">{{ full_name|raw }}</a>

@@ -1,60 +1,28 @@
 <?php
-
-// Protect against hack attempts
-if (!defined('NGCMS')) die ('HAL');
-
-pluginsLoadConfig();
-
-$db_update = array(
-    array(
-        'table'  => 'cs_tournament',
-        'action' => 'cmodify',
-        'key'    => "PRIMARY KEY (`id`), UNIQUE KEY `name` (`name`)",
-        'fields' => array(
-            array('action' => 'cmodify', 'name' => '`id`', 'type' => 'int(11)', 'params' => "NOT NULL auto_increment"),
-            array('action' => 'cmodify', 'name' => '`name`', 'type' => 'varchar(255)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`type`', 'type' => 'tinyint(1)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`team_count`', 'type' => 'tinyint(1)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`timestamp`', 'type' => 'int(11)', 'params' => "NOT NULL")
-        )
-    ),
-    array(
-        'table'  => 'cs_team',
-        'action' => 'cmodify',
-        'key'    => "PRIMARY KEY (`id`)",
-        'fields' => array(
-            array('action' => 'cmodify', 'name' => '`id`', 'type' => 'int(11)', 'params' => "NOT NULL auto_increment"),
-            array('action' => 'cmodify', 'name' => '`tid`', 'type' => 'int(11)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`name`', 'type' => 'varchar(255)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`group`', 'type' => 'varchar(1)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`timestamp`', 'type' => 'int(11)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`flag`', 'type' => 'varchar(2)', 'params' => "NOT NULL")
-        )
-    ),
-    array(
-        'table'  => 'cs_game',
-        'action' => 'cmodify',
-        'key'    => "PRIMARY KEY (`id`)",
-        'fields' => array(
-            array('action' => 'cmodify', 'name' => '`id`', 'type' => 'int(11)', 'params' => "NOT NULL auto_increment"),
-            array('action' => 'cmodify', 'name' => '`tid`', 'type' => 'int(11)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`map`', 'type' => 'varchar(255)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`team1_id`', 'type' => 'int(11)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`team2_id`', 'type' => 'int(11)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`team1_score`', 'type' => 'int(11)', 'params' => "NOT NULL"),
-            array('action' => 'cmodify', 'name' => '`team2_score`', 'type' => 'int(11)', 'params' => "NOT NULL")
-        )
-    )
-);
-
-if ($_REQUEST['action'] == 'commit')
-{
-    if (fixdb_plugin_install($plugin, $db_update))
-    {
-        plugin_mark_installed($plugin);
-    }
+if (!defined('NGCMS')) {
+    die('HAL');
 }
-else
+require_once __DIR__ . '/storage.php';
+
+function plugin_cs_emulation_install($action)
 {
-    generate_install_page($plugin, "Установка плагина {$plugin}");
+    if ($action === 'confirm') {
+        $token = htmlspecialchars((string)genUToken('admin.extra-config'), ENT_QUOTES, 'UTF-8');
+        generate_install_page('cs_emulation', '<input type="hidden" name="token" value="' . $token
+            . '">Будут созданы таблицы соревнований и турнирных сеток.');
+    } elseif ($action === 'apply' || $action === 'autoapply') {
+        if ($action === 'apply' && (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+            || !isset($_POST['token']) || !is_string($_POST['token'])
+            || !hash_equals((string)genUToken('admin.extra-config'), $_POST['token']))) {
+            throw new RuntimeException('Недействительный токен установки плагина.');
+        }
+        $missing = array_values(array_filter(cs_schema(), static function ($table) {
+            return !cs_table_exists($table['table']);
+        }));
+        if ($missing && !fixdb_plugin_install('cs_emulation', $missing, 'install', $action === 'autoapply')) {
+            return false;
+        }
+        return (bool)plugin_mark_installed('cs_emulation');
+    }
+    return true;
 }

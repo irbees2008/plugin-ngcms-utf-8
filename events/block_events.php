@@ -10,26 +10,59 @@ rpcRegisterFunction('events_archive_main', 'events_arch_me');
 include_once(dirname(__FILE__) . '/cache.php');
 include_once(dirname(__FILE__) . '/events.php');
 
+function events_block_category_ids($value)
+{
+	if (!is_string($value) && !is_int($value)) {
+		return false;
+	}
+	$value = trim((string)$value);
+	if ($value === '') {
+		return '';
+	}
+	if (!preg_match('/^\d+(?:\s*,\s*\d+)*$/D', $value)) {
+		return false;
+	}
+	$ids = array_values(array_unique(array_filter(array_map('intval', explode(',', $value)), static function ($id) {
+		return $id > 0;
+	})));
+	return implode(',', $ids);
+}
+
 function plugin_block_events($number, $mode, $cat, $toU, $pagination, $expired, $overrideTemplateName, $cacheExpire)
 {
 	global $config, $mysql, $tpl, $template, $twig, $twigLoader, $langMonths, $lang, $TemplateCache, $userROW;
+
+	$number = filter_var($number, FILTER_VALIDATE_INT);
+	$number = $number === false ? 10 : max(1, min(100, $number));
+	$categoryIds = events_block_category_ids($cat);
+	if ($categoryIds === false) {
+		error_log('Events: rejected invalid block category list.');
+		return '';
+	}
+	if (!in_array($mode, ['view', 'last', 'rnd'], true)) {
+		$mode = 'last';
+	}
+	$toU = !empty($toU) && isset($userROW['id']) ? (int)$userROW['id'] : 0;
+	$expired = !empty($expired);
+	$cacheExpire = filter_var($cacheExpire, FILTER_VALIDATE_INT);
+	$cacheExpire = $cacheExpire === false ? 0 : max(0, min(86400, $cacheExpire));
+	$overrideTemplateName = is_string($overrideTemplateName)
+		&& preg_match('/^[a-z0-9_-]+$/iD', $overrideTemplateName) ? $overrideTemplateName : '';
 
 	// Prepare keys for cacheing
 	$cacheKeys = array();
 	$cacheDisabled = false;
 
-	if (isset($cat) && !empty($cat)) {
-		$cat_id = ' and n.cat_id IN ( ' . $cat . ' ) ';
+	if ($categoryIds !== '') {
+		$cat_id = ' and n.cat_id IN (' . $categoryIds . ') ';
 	} else {
 		$cat_id = '';
 	}
 	$sorting = $cat_id;
 
-	if (($number < 1) || ($number > 100))
-		$number = 10000;
-
-	if (isset($toU) && !empty($toU)) {
-		$user_id = ' and n.author_id = ' . $userROW['id'] . ' ';
+	if ($toU > 0) {
+		$user_id = ' and n.author_id = ' . $toU . ' ';
+		$cacheDisabled = true;
 	} else {
 		$user_id = '';
 	}
@@ -78,7 +111,9 @@ function plugin_block_events($number, $mode, $cat, $toU, $pagination, $expired, 
 
 	$cacheKeys[] = '|number=' . $number;
 	$cacheKeys[] = '|mode=' . $mode;
-	$cacheKeys[] = '|cat=' . $cat;
+	$cacheKeys[] = '|cat=' . $categoryIds;
+	$cacheKeys[] = '|user=' . $toU;
+	$cacheKeys[] = '|expired=' . (int)$expired;
 	$cacheKeys[] = '|templateName=' . $templateName;
 
 	// Generate cache file name [ we should take into account SWITCHER plugin ]
@@ -92,6 +127,7 @@ function plugin_block_events($number, $mode, $cat, $toU, $pagination, $expired, 
 		}
 	}
 
+	$tEntries = [];
 	foreach ($mysql->select($sql) as $row) {
 
 		if ($row['author_id'] != 0) {
@@ -128,7 +164,8 @@ function plugin_block_events($number, $mode, $cat, $toU, $pagination, $expired, 
 			'pid'					=>	$row['pid'],
 			'filepath'				=>	$row['filepath'],
 			'editlink'				=>	home . '/plugin/events/edit/?id=' . $row['nid'],
-			'unpublishlink' 		=> 	home . '/plugin/events/unpublish/?id=' . $row['nid'],
+			'unpublishlink' 		=>	$toU > 0 ? home . '/plugin/events/unpublish/?id=' . $row['nid'] . '&token=' . rawurlencode(genUToken('events.manage')) : '',
+			'dellink'				=>	$toU > 0 ? home . '/plugin/events/del/?id=' . $row['nid'] . '&token=' . rawurlencode(genUToken('events.manage')) : '',
 			'ulink' => checkLinkAvailable('uprofile', 'show') ?
 				generateLink('uprofile', 'show', array('id' => $row['author_id'])) :
 				generateLink('core', 'plugin', array('plugin' => 'uprofile', 'handler' => 'show'), array('id' => $row['author_id']))
@@ -160,18 +197,7 @@ function plugin_block_events($number, $mode, $cat, $toU, $pagination, $expired, 
 
 function plugin_m_events()
 {
-	global $config;
-
-	$events_dir = get_plugcfg_dir('events');
-	generate_entries_cnt_cache();
-
-	if (file_exists($events_dir . '/cache_entries_cnt.php')) {
-		$output = unserialize(file_get_contents($events_dir . '/cache_entries_cnt.php'));
-	} else {
-		$output = '';
-	}
-
-	return $output;
+	return generate_entries_cnt_cache();
 }
 
 function plugin_m_events_send()
@@ -181,14 +207,14 @@ function plugin_m_events_send()
 	$tpath = locatePluginTemplates(array('send_events_main'), 'events', pluginGetVariable('events', 'localsource'));
 	$xt = $twig->loadTemplate($tpath['send_events_main'] . 'send_events_main.tpl');
 
-	$res = mysql_query("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
+	$res = $mysql->select("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
 	$cats = getCats($res);
 	$categories = getTree($cats, $row['cat_id'], 0);
 
 	$res = $mysql->select("SELECT * FROM " . prefix . "_events_cities ORDER BY city");
 
 	foreach ($res as $v) {
-		$cities .= '<option value="' . $v['id'] . '">' . $v['city'] . '</option>';
+		$cities .= '<option value="' . (int)$v['id'] . '">' . htmlspecialchars((string)$v['city'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</option>';
 	}
 
 	$tVars = array(
@@ -223,14 +249,14 @@ function plugin_m_events_filter()
 	$tpath = locatePluginTemplates(array('filter_main'), 'events', pluginGetVariable('events', 'localsource'));
 	$xt = $twig->loadTemplate($tpath['filter_main'] . 'filter_main.tpl');
 
-	$res = mysql_query("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
+	$res = $mysql->select("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
 	$cats = getCats($res);
 	$categories = getTree($cats, $row['cat_id'], 0);
 
 	$res = $mysql->select("SELECT * FROM " . prefix . "_events_cities ORDER BY city");
 
 	foreach ($res as $v) {
-		$cities .= '<option value="' . $v['id'] . '">' . $v['city'] . '</option>';
+		$cities .= '<option value="' . (int)$v['id'] . '">' . htmlspecialchars((string)$v['city'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</option>';
 		/*
 				if($k==$flg) { $out .= '<option value="'.$k.'" selected>'.str_repeat($ft, $l).$v['cat_name'].'</option>'; }
 		else { $out .= '<option value="'.$k.'">'.str_repeat($ft, $l).$v['cat_name'].'</option>'; }
@@ -697,18 +723,7 @@ function events_snd_me($params)
 
 function plugin_m_events_catz_tree()
 {
-	global $config;
-
-	$events_dir = get_plugcfg_dir('events');
-	generate_catz_cache();
-
-	if (file_exists($events_dir . '/cache_catz.php')) {
-		$output = unserialize(file_get_contents($events_dir . '/cache_catz.php'));
-	} else {
-		$output = '';
-	}
-
-	return $output;
+	return generate_catz_cache();
 }
 
 //
@@ -754,9 +769,9 @@ function plugin_block_events_archiveTwig($params)
 	return plugin_m_events_archive();
 }
 
-twigRegisterFunction('events', 'show', plugin_block_events_showTwig);
-twigRegisterFunction('events', 'show_entries_cnt', plugin_m_events_showTwig);
-twigRegisterFunction('events', 'show_catz_tree', plugin_m_events_catz_tree_showTwig);
-twigRegisterFunction('events', 'send', plugin_block_events_sendTwig);
-twigRegisterFunction('events', 'filter', plugin_block_events_filterTwig);
-twigRegisterFunction('events', 'archive', plugin_block_events_archiveTwig);
+twigRegisterFunction('events', 'show', 'plugin_block_events_showTwig');
+twigRegisterFunction('events', 'show_entries_cnt', 'plugin_m_events_showTwig');
+twigRegisterFunction('events', 'show_catz_tree', 'plugin_m_events_catz_tree_showTwig');
+twigRegisterFunction('events', 'send', 'plugin_block_events_sendTwig');
+twigRegisterFunction('events', 'filter', 'plugin_block_events_filterTwig');
+twigRegisterFunction('events', 'archive', 'plugin_block_events_archiveTwig');

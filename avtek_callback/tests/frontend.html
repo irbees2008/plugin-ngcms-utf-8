@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>AVTEK Callback frontend tests</title>
+<form id="test-form" action="https://example.test/submit?sub=submit" data-avtek-cb-form="1">
+  <input type="hidden" name="form_id" value="12">
+  <input type="hidden" name="cb_hp_12" value="">
+  <input name="f[name]" value="Test User" required>
+  <button type="submit">Send</button>
+</form>
+<pre id="result">RUNNING</pre>
+<script src="../tpl/avtek_cb_front.js"></script>
+<script>
+(async function () {
+  const form = document.getElementById('test-form');
+  const result = document.getElementById('result');
+  let request;
+  let response = {ok: true, message: 'Saved'};
+  window.fetch = async function (url, options) {
+    request = {
+      url: url,
+      method: options.method,
+      fields: Array.from(options.body.entries()),
+      disabledDuringRequest: form.querySelector('input').disabled
+    };
+    return {text: async function () { return JSON.stringify(response); }};
+  };
+  function verify(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+  async function submit() {
+    form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+  }
+  try {
+    await submit();
+    const fields = Object.fromEntries(request.fields);
+    verify(request.method === 'POST' && request.url.includes('ajax=1'), 'AJAX POST expected');
+    verify(fields.form_id === '12' && fields['f[name]'] === 'Test User' && fields.cb_hp_12 === '',
+      'FormData must contain enabled fields before disabling the form');
+    verify(request.disabledDuringRequest && !form.querySelector('input').disabled, 'Form must be disabled only during submission');
+    verify(form.querySelector('[data-avtek-cb-result]').textContent === 'Saved', 'Success message missing');
+    response = {ok: false, error: 'Save failed'};
+    await submit();
+    verify(form.querySelector('[data-avtek-cb-result]').textContent === 'Save failed', 'Server errors must be shown');
+    result.textContent = 'PASS';
+  } catch (error) {
+    result.textContent = 'FAIL: ' + error.message;
+  }
+})();
+</script>

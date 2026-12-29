@@ -5,7 +5,7 @@
         <div class="brt">
         </div>
         <div class="bct">
-           Рейтинг</div>
+           Р РµР№С‚РёРЅРі</div>
         <div class="clr">
         </div>
     </div>
@@ -14,7 +14,7 @@
             <div class="bcr">
                 <div class="bcc">
                     <div class="bline">
-<div class="fooltext">    
+<div class="fooltext">
 
 
 <script>
@@ -26,8 +26,8 @@ function reload(){
 }
 </script>
 
-{orgs} {weights} {history}
-{ratings}
+{{ orgs|raw }} {{ weights|raw }} {{ history|raw }}
+{{ ratings|raw }}
 
 
 
@@ -48,7 +48,7 @@ function reload(){
                 <div class="bsr">
                 </div>
                 <div class="bsc">
-                    <a href="/plugin/boxers/">всі боксери</a></div>
+                    <a href="/plugin/boxers/">РІСЃС– Р±РѕРєСЃРµСЂРё</a></div>
                 <div class="clr">
                 </div>
             </div>

@@ -1,27 +1,30 @@
 <?php
-
-// Protect against hack attempts
-if (!defined('NGCMS')) die('Galaxy in danger');
-
-//
-// Configuration file for plugin
-//
-
-// Preload config file
-pluginsLoadConfig();
-
-// Fill configuration parameters
-$cfg = array();
-
-$cfgX = array();
-array_push($cfgX, array('name' => 'localsource', 'title' => "Выберите каталог из которого плагин будет брать шаблоны для отображения<br /><small><b>Шаблон сайта</b> - плагин будет пытаться взять шаблоны из общего шаблона сайта; в случае недоступности - шаблоны будут взяты из собственного каталога плагина<br /><b>Плагин</b> - шаблоны будут браться из собственного каталога плагина</small>", 'type' => 'select', 'values' => array('0' => 'Шаблон сайта', '1' => 'Плагин'), 'value' => intval(pluginGetVariable($plugin, 'localsource'))));
-array_push($cfg,  array('mode' => 'group', 'title' => '<b>Настройки отображения</b>', 'entries' => $cfgX));
-
-// RUN
-if ($_REQUEST['action'] == 'commit') {
-	// If submit requested, do config save
-	commit_plugin_config_changes($plugin, $cfg);
-	print_commit_complete($plugin);
-} else {
-	generate_config_page($plugin, $cfg);
+if (!defined('NGCMS')) {
+    die('Galaxy in danger');
 }
+pluginsLoadConfig();
+LoadPluginLang('downloadcounter', 'config', '', 'downloadcounter', ':');
+
+$cfg = [[
+    'name' => 'localsource',
+    'title' => $lang['downloadcounter:template_source'],
+    'descr' => $lang['downloadcounter:template_help'],
+    'type' => 'select',
+    'values' => ['0' => $lang['downloadcounter:site_template'], '1' => $lang['downloadcounter:plugin_template']],
+    'value' => (int)pluginGetVariable($plugin, 'localsource'),
+]];
+
+if (($_REQUEST['action'] ?? '') === 'commit') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !isset($_POST['token']) || !is_string($_POST['token'])
+        || !hash_equals((string)genUToken('admin.extra-config'), $_POST['token'])) {
+        http_response_code(403);
+        msgSticker($lang['downloadcounter:invalid_request'], 'error');
+    } elseif (!isset($_POST['localsource']) || !is_string($_POST['localsource']) || !in_array($_POST['localsource'], ['0', '1'], true)) {
+        msgSticker($lang['downloadcounter:invalid_source'], 'error');
+    } else {
+        commit_plugin_config_changes($plugin, $cfg);
+        print_commit_complete($plugin);
+        return;
+    }
+}
+generate_config_page($plugin, $cfg);

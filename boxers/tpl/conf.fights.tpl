@@ -1,10 +1,10 @@
 <tr align=center>
-		<td><b>{number}</b></td>
-		<td>{date}</td>
-		<td> <a href='{boxer_link}'>{boxer_name}</a></td>
-		<td>{photo}</td>
-		<td>{video}</td>
-		<td>{news}</td>
-		<td width="70"><a href='{del_link}'>X</a></td>
-		<td width="70"><a href='{edit_link}'>E</a></td>
+		<td><b>{{ number|e }}</b></td>
+		<td>{{ date|e }}</td>
+		<td> <a href='{{ boxer_link|e }}'>{{ boxer_name|e }}</a></td>
+		<td>{{ photo|raw }}</td>
+		<td>{{ video|raw }}</td>
+		<td>{{ news|raw }}</td>
+		<td width="70">{{ del_link|raw }}</td>
+		<td width="70"><a href='{{ edit_link|e }}'>E</a></td>
 </tr>

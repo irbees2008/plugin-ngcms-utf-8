@@ -142,7 +142,7 @@ function cat_edit()
 		$error_input = '';
 	}
 
-	$res = mysql_query("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
+	$res = $mysql->select("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
 	$cats = getCats($res);
 
 
@@ -178,7 +178,7 @@ function getCats($res)
 	$tree = array();
 	$cur = array();
 
-	while ($rows = mysql_fetch_assoc($res)) {
+	foreach ($res as $rows) {
 
 		$cur = &$levels[$rows['id']];
 		$cur['parent_id'] = $rows['parent_id'];
@@ -201,10 +201,11 @@ function getTree($arr, $flg, $l)
 	$ft = '&#8212; ';
 	foreach ($arr as $k => $v) {
 
+		$label = htmlspecialchars((string)$v['cat_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 		if ($k == $flg) {
-			$out .= '<option value="' . $k . '" selected>' . str_repeat($ft, $l) . $v['cat_name'] . '</option>';
+			$out .= '<option value="' . (int)$k . '" selected>' . str_repeat($ft, $l) . $label . '</option>';
 		} else {
-			$out .= '<option value="' . $k . '">' . str_repeat($ft, $l) . $v['cat_name'] . '</option>';
+			$out .= '<option value="' . (int)$k . '">' . str_repeat($ft, $l) . $label . '</option>';
 		}
 		if (!empty($v['children'])) {
 			//$l = $l + 1;
@@ -267,7 +268,7 @@ function send_cat($params)
 		$error_input = '';
 	}
 
-	$res = mysql_query("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
+	$res = $mysql->select("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
 	$cats = getCats($res);
 
 	$pvars['vars'] = array(
@@ -998,7 +999,7 @@ function edit_announce()
 			$options .= '<option value="' . $cat['id'] . '"'.(($row['cat_id']==$cat['id'])?'selected':'').'>' . $cat['cat_name'] . '</option>';
 		}
 		*/
-		$res = mysql_query("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
+		$res = $mysql->select("SELECT * FROM " . prefix . "_events_cat ORDER BY id");
 		$cats = getCats($res);
 		$options = getTree($cats, $row['cat_id'], 0);
 

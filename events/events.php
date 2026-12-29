@@ -17,6 +17,37 @@ register_plugin_page('events','del','del_events');
 include_once(dirname(__FILE__).'/cache.php');
 include_once(dirname(__FILE__).'/block_events.php');
 
+function events_has_valid_token()
+{
+	$token = $_REQUEST['token'] ?? null;
+	return is_string($token) && hash_equals((string)genUToken('events.manage'), $token);
+}
+
+function events_delete_upload($filepath, $thumbnail = false)
+{
+	$filename = basename(str_replace('\\', '/', (string)$filepath));
+	if ($filename === '' || $filename === '.' || $filename === '..') {
+		return false;
+	}
+
+	$base = rtrim(site_root, '/\\') . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'events';
+	if ($thumbnail) {
+		$base .= DIRECTORY_SEPARATOR . 'thumb';
+	}
+	$basePath = realpath($base);
+	$filePath = $basePath === false ? false : realpath($basePath . DIRECTORY_SEPARATOR . $filename);
+	if ($basePath === false || $filePath === false || !is_file($filePath)) {
+		return false;
+	}
+
+	$prefix = rtrim($basePath, '/\\') . DIRECTORY_SEPARATOR;
+	if (stripos($filePath, $prefix) !== 0) {
+		return false;
+	}
+
+	return unlink($filePath);
+}
+
 function events_header_show()
 {
 global $CurrentHandler, $SYSTEM_FLAGS, $template, $lang;
@@ -79,6 +110,9 @@ global $CurrentHandler, $SYSTEM_FLAGS, $template, $lang;
 
 function del_events($params)
 {global $userROW, $mysql;
+	if (!events_has_valid_token()) {
+		redirect_events(link_events_list());
+	}
 	$id = isset($params['id'])?abs(intval($params['id'])):abs(intval($_REQUEST['id']));
 	if(empty($id))
 	{
@@ -95,8 +129,8 @@ function del_events($params)
 				
 				foreach ($mysql->select('select * from '.prefix.'_events_images where zid='.db_squote($id).'') as $row2)
 				{
-				unlink($_SERVER['DOCUMENT_ROOT'] . '/uploads/events/' . $row2['filepath']);
-				unlink($_SERVER['DOCUMENT_ROOT'] . '/uploads/events/thumb/' . $row2['filepath']);
+				events_delete_upload($row2['filepath']);
+				events_delete_upload($row2['filepath'], true);
 				}
 				$mysql->query("delete from ".prefix."_events_images where zid = ".db_squote($id)."");
 
@@ -123,6 +157,9 @@ function del_events($params)
 
 function unpublish_events($params)
 {global $userROW, $mysql;
+	if (!events_has_valid_token()) {
+		redirect_events(home);
+	}
 	$id = isset($params['id'])?abs(intval($params['id'])):abs(intval($_REQUEST['id']));
 	if(empty($id))
 	{
@@ -177,20 +214,25 @@ function edit_events($params)
 			$res = $mysql->select("SELECT * FROM ".prefix."_events_cities ORDER BY city");
 			
 			foreach($res as $v){
+				$cityId = (int)$v['id'];
+				$cityName = htmlspecialchars((string)$v['city'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 				if($row['city'] == $v['id']) {
-					$cities .= '<option value="'.$v['id'].'" selected>'.$v['city'].'</option>';
+					$cities .= '<option value="'.$cityId.'" selected>'.$cityName.'</option>';
 				}else {
-					$cities .= '<option value="'.$v['id'].'">'.$v['city'].'</option>';
+					$cities .= '<option value="'.$cityId.'">'.$cityName.'</option>';
 				}
 			}
 	
-			$res = mysql_query("SELECT * FROM ".prefix."_events_cat ORDER BY id");
+			$res = $mysql->select("SELECT * FROM ".prefix."_events_cat ORDER BY id");
 			$cats = getCats($res);
 			$options = getTree($cats, $row['cat_id'], 0);
 	
 		
 		if (isset($_REQUEST['submit']))
 		{
+			if (!events_has_valid_token()) {
+				$error_text[] = 'Недействительный токен формы. Обновите страницу и повторите попытку.';
+			}
 
 			$SQL['editdate'] = time() + ($config['date_adjust'] * 60);
 			
@@ -285,6 +327,7 @@ function edit_events($params)
 			'tpl_home' => admin_url,
 			'id' => intval($id),
 			'error' => $error_input,
+			'token' => genUToken('events.manage'),
 		);
 		
 		
@@ -321,14 +364,25 @@ function expend_events($params)
 	$SYSTEM_FLAGS['info']['title']['group'] = $lang['events']['name_plugin'];
 	$SYSTEM_FLAGS['info']['title']['others'] = 'Продление';
 	$id = isset($params['id'])?abs(intval($params['id'])):abs(intval($_REQUEST['id']));
-	$hashcode = isset($params['hashcode'])?$params['hashcode']:$_REQUEST['hashcode'];
+	$hashcode = isset($params['hashcode']) ? $params['hashcode'] : ($_REQUEST['hashcode'] ?? '');
 	
 	if( empty($id) || empty($hashcode) || !(isset($hashcode)) )
 	{
 		redirect_events(link_events());
 	}
+	if (empty($userROW['id'])) {
+		http_response_code(403);
+		$SYSTEM_FLAGS['info']['title']['others'] = 'Доступ разрешен только автору объявления';
+		$xt = $twig->loadTemplate($tpath['no_access'].'no_access.tpl');
+		$template['vars']['mainblock'] .= $xt->render(array('vars' => array('home' => home)));
+		return;
+	}
+	if ((isset($_REQUEST['submit']) || isset($_REQUEST['delimg']) || isset($_REQUEST['delme'])) && !events_has_valid_token()) {
+		$_SESSION['events']['info'] = 'Недействительный токен формы. Обновите страницу и повторите попытку.';
+		redirect_events(home.'/plugin/events/expend/?id='.$id.'&hashcode='.rawurlencode((string)$hashcode));
+	}
 	
-		if($row = $mysql->record('SELECT * FROM '.prefix.'_events WHERE id = '.db_squote($id).' and expired = '.db_squote($hashcode).' LIMIT 1'))
+		if($row = $mysql->record('SELECT * FROM '.prefix.'_events WHERE id = '.db_squote($id).' AND author_id = '.db_squote((int)$userROW['id']).' AND expired = '.db_squote($hashcode).' LIMIT 1'))
 		{
 		
 		foreach (explode("|",pluginGetVariable('events', 'list_period')) as $line) {
@@ -338,7 +392,7 @@ function expend_events($params)
 		$options = '<option disabled>---------</option>';
 		foreach ($mysql->select('SELECT id, cat_name FROM '.prefix.'_events_cat') as $cat)
 		{
-			$options .= '<option value="' . $cat['id'] . '"'.(($row['cat_id']==$cat['id'])?'selected':'').'>' . $cat['cat_name'] . '</option>';
+			$options .= '<option value="' . (int)$cat['id'] . '"'.(($row['cat_id']==$cat['id'])?'selected':'').'>' . htmlspecialchars((string)$cat['cat_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</option>';
 		}
 		if (isset($_REQUEST['submit']))
 		{
@@ -431,7 +485,7 @@ function expend_events($params)
 		
 			$entriesImg[] = array (
 				'home' => home,
-				'del' => home.'/plugin/events/expend/?id='.$id.'&hashcode='.$hashcode.'&delimg='.$row2['pid'].'&filepath='.$row2['filepath'].'',
+				'del' => home.'/plugin/events/expend/?id='.$id.'&hashcode='.rawurlencode((string)$hashcode).'&delimg='.(int)$row2['pid'].'&token='.rawurlencode(genUToken('events.manage')),
 				'pid' => $row2['pid'],
 				'filepath' => $row2['filepath'],
 				'zid' => $row2['zid'],
@@ -454,18 +508,19 @@ function expend_events($params)
 			'tpl_home' => admin_url,
 			'id' => intval($id),
 			'error' => $error_input,
+			'token' => genUToken('events.manage'),
 		);
 		
 
-	if (isset($_REQUEST['delimg']) && isset($_REQUEST['filepath']))
+	if (isset($_REQUEST['delimg']))
 		{
 		$imgID = intval($_REQUEST['delimg']);
-		$imgPath = $_REQUEST['filepath'];
-		$mysql->query("delete from ".prefix."_events_images where pid = ".db_squote($imgID)."");
-		//echo root . '/uploads/events/' . $imgPath;
-		unlink($_SERVER['DOCUMENT_ROOT'] . '/uploads/events/' . $imgPath);
-		unlink($_SERVER['DOCUMENT_ROOT'] . '/uploads/events/thumb/' . $imgPath);
-		//redirect_events($url)
+		$image = $mysql->record('SELECT filepath FROM '.prefix.'_events_images WHERE pid = '.db_squote($imgID).' AND zid = '.db_squote($id).' LIMIT 1');
+		if ($image) {
+			events_delete_upload($image['filepath']);
+			events_delete_upload($image['filepath'], true);
+			$mysql->query('DELETE FROM '.prefix.'_events_images WHERE pid = '.db_squote($imgID).' AND zid = '.db_squote($id));
+		}
 		redirect_events(home.'/plugin/events/expend/?id='.$id.'&hashcode='.$hashcode.'');
 		}
 	
@@ -474,8 +529,8 @@ function expend_events($params)
 		
 		foreach ($mysql->select('select * from '.prefix.'_events_images where zid='.db_squote($id).'') as $row2)
 		{
-		unlink($_SERVER['DOCUMENT_ROOT'] . '/uploads/events/' . $row2['filepath']);
-		unlink($_SERVER['DOCUMENT_ROOT'] . '/uploads/events/thumb/' . $row2['filepath']);
+		events_delete_upload($row2['filepath']);
+		events_delete_upload($row2['filepath'], true);
 		}
 		$mysql->query("delete from ".prefix."_events_images where zid = ".db_squote($id)."");
 
@@ -979,24 +1034,27 @@ global $tpl, $template, $twig, $mysql, $SYSTEM_FLAGS, $config, $userROW, $Curren
 	
 	$tpath = locatePluginTemplates(array('search_events'), 'events', pluginGetVariable('events', 'localsource'), pluginGetVariable('events','localskin'));
 	$xt = $twig->loadTemplate($tpath['search_events'].'search_events.tpl');
+	$searchTooShort = false;
 	
 	if(isset($_REQUEST['submit']) && $_REQUEST['submit']){
-		$keywords = secure_search_events($_REQUEST['keywords']);
+		$keywords = secure_search_events($_REQUEST['keywords'] ?? '');
 		$cat_id = intval($_REQUEST['cat_id']);
 		if(empty($cat_id))
 			$cat_id = 0;
 		
-		$search_in = secure_search_events($_REQUEST['search_in']);
-		if(empty($search_in))
+		$search_in = secure_search_events($_REQUEST['search_in'] ?? '');
+		if (!in_array($search_in, array('all', 'text', 'title'), true)) {
 			$search_in = 'all';
+		}
 		
 		$search = substr($keywords, 0, 64);
- 		if( strlen($search) < 3 )
-			$output = msg(array("type" => "error", "text" => "Слишком короткое слово"), 1, 2);
+		$get_url = $search;
+		$searchTooShort = strlen($search) < 3;
+		if ($searchTooShort) {
+			$search = 'eventsearchnomatch';
+		}
 
 		$keywords = array();
-		
-		$get_url = $search;
 		
 		$search = str_replace(" +", " ", $search);
 		$stemmer = new Lingua_Stem_Ru();
@@ -1023,7 +1081,10 @@ global $tpl, $template, $twig, $mysql, $SYSTEM_FLAGS, $config, $userROW, $Curren
 		if($cat_id)
 			$cats_id = " AND a.`cat_id` = '{$cat_id}'";
 		else
-			$cats_id = NULL;
+			$cats_id = '';
+		if ($searchTooShort) {
+			$cats_id .= ' AND 1 = 0';
+		}
 		
 		switch($search_in){
 			case 'all':$sql_count = "SELECT COUNT(*) FROM ".prefix."_events AS a 
@@ -1100,10 +1161,10 @@ global $tpl, $template, $twig, $mysql, $SYSTEM_FLAGS, $config, $userROW, $Curren
 			
 		}
 		
-		if( empty($row_two) )
+		if (empty($row_two) && !$searchTooShort)
 			$output = msg(array("type" => "error", "text" => "По вашему запросу <b>".$get_url."</b> ничего не найдено"), 1, 2);
 	}else{
-			$res = mysql_query("SELECT * FROM ".prefix."_events_cat ORDER BY id");
+			$res = $mysql->select("SELECT * FROM ".prefix."_events_cat ORDER BY id");
 			$cats = getCats($res);
 			$options = getTree($cats, $row['cat_id'], 0);
 			
@@ -1123,6 +1184,7 @@ global $tpl, $template, $twig, $mysql, $SYSTEM_FLAGS, $config, $userROW, $Curren
 		'options' => isset($options)?$options:'',
 		'output'	  =>  $output,
 		'get_url'	  =>  $get_url,
+		'search_too_short' => $searchTooShort,
 		'submit' => (isset($_REQUEST['submit']) && $_REQUEST['submit'])?0:1,
 		'pages' => array(
 			'true' => (isset($pages) && $pages)?1:0,
@@ -1136,7 +1198,7 @@ global $tpl, $template, $twig, $mysql, $SYSTEM_FLAGS, $config, $userROW, $Curren
 												checkLinkAvailable('events', 'search')?
 												generatePageLink(array('pluginName' => 'events', 'pluginHandler' => 'search', 'params' => array('keywords' => $get_url?$get_url:'', 'cat_id' => $cat_id, 'search_in' => $search_in, 'submit'=> 'Отправить'), 'xparams' => array('keywords' => $get_url?$get_url:'', 'cat_id' => $cat_id, 'search_in' => $search_in, 'submit'=> 'Отправить'), 'paginator' => array('page', 1, false)), $prev = floor($limitStart / $limitCount)):
 												generatePageLink(array('pluginName' => 'core', 'pluginHandler' => 'plugin', 'params' => array('plugin' => 'events', 'handler' => 'search'), 'xparams' => array('keywords' => isset($get_url)?$get_url:'', 'cat_id' => isset($cat_id)?$cat_id:'', 'search_in' => isset($search_in)?$search_in:'', 'submit'=> 'Отправить'), 'paginator' => array('page', 1, false)), 
-													$prev = floor((isset($limitStart) && $limitStart)?$limitStart:10 / (isset($limitCount) && $limitCount)?$limitCount:'5')), 
+													$prev = floor((isset($limitStart) && $limitStart) ? $limitStart : 10 / ((isset($limitCount) && $limitCount) ? $limitCount : 5))),
 												isset($navigations['prevlink'])?$navigations['prevlink']:''
 											)
 					),
@@ -1296,7 +1358,7 @@ function getCats($res){
     $tree = array();
     $cur = array();
 
-    while($rows = mysql_fetch_assoc($res)){
+    foreach ($res as $rows) {
 
         $cur = &$levels[$rows['id']];
         $cur['parent_id'] = $rows['parent_id'];
@@ -1320,8 +1382,9 @@ function getTree($arr, $flg, $l){
 	$ft = '&#8212; ';
     foreach($arr as $k=>$v){
 
-	if($k==$flg) { $out .= '<option value="'.$k.'" selected>'.str_repeat($ft, $l).$v['cat_name'].'</option>'; }
-	else { $out .= '<option value="'.$k.'">'.str_repeat($ft, $l).$v['cat_name'].'</option>'; }
+	$label = htmlspecialchars((string)$v['cat_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	if($k==$flg) { $out .= '<option value="'.(int)$k.'" selected>'.str_repeat($ft, $l).$label.'</option>'; }
+	else { $out .= '<option value="'.(int)$k.'">'.str_repeat($ft, $l).$label.'</option>'; }
         if(!empty($v['children'])){ 	
 			//$l = $l + 1;
             $out .= getTree($v['children'], $flg, $l + 1);
@@ -1551,6 +1614,9 @@ function eventsUpdateDelayedCounters() {
 
 function secure_search_events($text)
 {
+	if (!is_string($text)) {
+		return '';
+	}
 	$text = convert(trim($text));
 	$text = preg_replace("/[^\w\x7F-\xFF\s]/", "", $text);
 	return secure_html($text);

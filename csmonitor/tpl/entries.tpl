@@ -1,5 +1,1 @@
-<TR>
-<TD>{nickname}</TD>
-<TD>{kills}</TD>
-<TD>{time}</TD>
-</TR>
+<tr><td>{{ nickname|raw }}</td><td>{{ kills }}</td><td>{{ time|raw }}</td></tr>

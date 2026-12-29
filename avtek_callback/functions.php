@@ -311,7 +311,7 @@ function avtek_cb_render_form(int $formId, string $mode = 'embed'): string
             register_stylesheet(home . '/lib/notify.css');
         }
         if (function_exists('register_htmlvar')) {
-            register_htmlvar('js', home . '/engine/plugins/avtek_callback/tpl/avtek_cb_front.js?v=1');
+            register_htmlvar('js', home . '/engine/plugins/avtek_callback/tpl/avtek_cb_front.js?v=2');
         }
         $html .= $formHtml;
     } elseif ($mode === 'modal') {
@@ -345,8 +345,10 @@ function avtek_cb_render_form(int $formId, string $mode = 'embed'): string
 
 function avtek_cb_handle_submit(): void
 {
+    global $lang;
+
     if (function_exists('LoadPluginLang')) {
-        LoadPluginLang('avtek_callback', 'site');
+        LoadPluginLang('avtek_callback', 'main', 'site');
     }
     $formId = (int)avtek_cb_req('form_id', 0);
     $form = avtek_cb_get_form($formId);
@@ -366,6 +368,7 @@ function avtek_cb_handle_submit(): void
     $fields = avtek_cb_json_decode($form['fields'] ?? '');
     $raw = (array)($_POST['f'] ?? []);
     $data = [];
+    $fieldValues = [];
 
     // validate required fields
     $errors = [];
@@ -402,6 +405,7 @@ function avtek_cb_handle_submit(): void
         }
 
         $data[$label] = $v;
+        $fieldValues[$name] = $v;
     }
 
     if ($errors) {
@@ -427,7 +431,7 @@ function avtek_cb_handle_submit(): void
     };
 
     $pageUrl = (string)($_SERVER['HTTP_REFERER'] ?? '');
-    avtek_cb_db_q(
+    $saved = avtek_cb_db_q(
         'INSERT INTO `' . $t . '` (form_id, created_at, ip, user_agent, referer, page_url, data, email_sent, telegram_sent, crm_response) VALUES ('
             . (int)$formId . ','
             . $q(avtek_cb_now()) . ','
@@ -439,7 +443,15 @@ function avtek_cb_handle_submit(): void
             . $q('')
             . ')'
     );
+    if ($saved === false || $saved === null) {
+        error_log('AVTEK Callback: failed to save a submission.');
+        avtek_cb_response_json(['ok' => false, 'error' => $lang['avtek_callback_error_save'] ?? 'Не удалось подтвердить приём заявки. Обратитесь к администратору.'], 500);
+    }
     $leadId = avtek_cb_db_lastid();
+    if ($leadId <= 0) {
+        error_log('AVTEK Callback: saved submission ID is unavailable.');
+        avtek_cb_response_json(['ok' => false, 'error' => $lang['avtek_callback_error_save'] ?? 'Не удалось подтвердить приём заявки. Обратитесь к администратору.'], 500);
+    }
 
     // send email
     $emails = (string)$form['emails'];
@@ -497,7 +509,7 @@ function avtek_cb_handle_submit(): void
     ];
 
     if ($crmType) {
-        $crmResp = avtek_cb_send_to_crm($crmType, $crmSettings, $lead);
+        $crmResp = avtek_cb_send_to_crm($crmType, $crmSettings, $lead, $fieldValues);
     }
 
     // update flags

@@ -3,6 +3,10 @@
 # protect against hack attempts
 if (!defined('NGCMS'))die ('Galaxy in danger');
 
+require_once __DIR__ . '/photo.php';
+require_once __DIR__ . '/templates.php';
+require_once __DIR__ . '/history.php';
+
 register_plugin_page('boxers', 'profile', 'showBoxerProfile');
 register_plugin_page('boxers', 'ratings', 'showRatingsPP');
 register_plugin_page('boxers', '', 'showAllBoxers');
@@ -38,7 +42,12 @@ function MakeOrgList($options, $name, $selected = "FALSE") {
 function showBoxerProfile($params){
 	global $mysql, $template, $tpl, $SYSTEM_FLAGS, $config, $lang;
 	
-	$name = db_squote($params['name']);
+	$name = $params['name'] ?? $_GET['name'] ?? null;
+	if (!is_string($name) || $name === '') {
+		header('Location: '.$config['home_url']);
+		return;
+	}
+	$name = db_squote($name);
 	
 	$boxer = $mysql->record('SELECT b.*, w.name as weight FROM '.prefix.'_boxers b LEFT JOIN '.prefix.'_boxers_weight_class w ON b.weight_class = w.id WHERE translit_name = '.$name, 1);
 	
@@ -54,14 +63,14 @@ function showBoxerProfile($params){
 	$flags = parse_ini_file(extras_dir.'/boxers/flags.ini');
 	
 	$orgs = array();
-	$orgs = unserialize(pluginGetVariable('boxers', 'organization'));
+	$orgs = boxers_get_organizations();
 	
 	$profile = array(	'full_name', 'biography', 'birthday', 'weight', 'country', 'photo', 'translit_name', 'wins', 'defeats', 'draws', 'debut', 'height', 'reach',
 						'stance', 'boxrecid', 'www', 'nickname', 'hometown', 'knockouts');
 	foreach($profile as $row)
 		$tvars['vars'][$row] = $boxer[$row];
 	
-	$extra_position = 	array('—' => '—', '-6' => 'Чемпіон', '-5' => 'СуперЧемпіон', '-4' => 'Обєднаний Чемпіон', '-3' => 'Регулярний Чемпіон', '-2' => 'Тимчасовий Чемпіон', '-1' => 'Офіційний претендент');
+	$extra_position = 	array('вЂ”' => 'вЂ”', '-6' => 'Р§РµРјРїС–РѕРЅ', '-5' => 'РЎСѓРїРµСЂР§РµРјРїС–РѕРЅ', '-4' => 'РћР±С”РґРЅР°РЅРёР№ Р§РµРјРїС–РѕРЅ', '-3' => 'Р РµРіСѓР»СЏСЂРЅРёР№ Р§РµРјРїС–РѕРЅ', '-2' => 'РўРёРјС‡Р°СЃРѕРІРёР№ Р§РµРјРїС–РѕРЅ', '-1' => 'РћС„С–С†С–Р№РЅРёР№ РїСЂРµС‚РµРЅРґРµРЅС‚');
 		
 	$tvars['vars']['ratings_position'] = '';	
 	foreach($orgs as $org){	
@@ -74,7 +83,7 @@ function showBoxerProfile($params){
 
 	$tvars['vars']['summary'] = $boxer['wins'] + $boxer['defeats'] + $boxer['draws'];	
 	$tvars['vars']['flag'] = '/engine/plugins/boxers/flags/'.$flags[$boxer['country']];
-	$tvars['vars']['photo'] = pluginGetVariable('boxers', 'photos.url').$boxer['photo'];
+	$tvars['vars']['photo'] = boxers_photo_path('url').$boxer['photo'];
 	
 	$fights = $mysql->select('SELECT f.*, b.translit_name, b.full_name, b.country FROM '.prefix.'_boxers_fights f LEFT JOIN '.prefix.'_boxers b ON f.id_with = b.id WHERE id_who = '.$boxer['id'].' ORDER BY date DESC', 1);
 
@@ -91,31 +100,42 @@ function showBoxerProfile($params){
 		$ttvars['vars']['boxer_link'] = generatePluginLink('boxers', 'profile', array('name' => $fight['translit_name']), array(), false, true);
 		$ttvars['vars']['flag'] = '/engine/plugins/boxers/flags/'.$flags[$fight['country']];
 		$ttvars['vars']['boxer_name'] = $fight['full_name'];
-		$ttvars['vars']['news'] = $fight['news'] ? '<a  target="_blank" href="'.$fight['news'].'">Детальніше</a>' : '';
-		$ttvars['vars']['del_link'] = '/engine/admin.php?mod=extra-config&amp;plugin=boxers&amp;action=delfight&amp;id_who='.$fight['id_who'].'&amp;id_with='.$fight['id_with'].'&amp;date='.$fight['date'];
+		$ttvars['vars']['news'] = $fight['news'] ? '<a  target="_blank" href="'.$fight['news'].'">Р”РµС‚Р°Р»СЊРЅС–С€Рµ</a>' : '';
+		$ttvars['vars']['del_link'] = boxers_fight_delete_form($fight['id_who'], $fight['id_with'], $fight['date']);
 		$ttvars['vars']['edit_link'] = '/engine/admin.php?mod=extra-config&amp;plugin=boxers&amp;action=editfight&amp;id_who='.$fight['id_who'].'&amp;id_with='.$fight['id_with'].'&amp;date='.$fight['date'];
-		$ttvars['vars']['photo'] = $fight['photo'] ? '<a  target="_blank" href="'.$fight['photo'].'">Фото</a>' : '';
-		$ttvars['vars']['video'] = $fight['video'] ? '<a  target="_blank" href="'.$fight['video'].'">Відео</a>' : '';
-		$tpl->vars('plugin.fights', $ttvars);
+		$ttvars['vars']['photo'] = $fight['photo'] ? '<a  target="_blank" href="'.$fight['photo'].'">Р¤РѕС‚Рѕ</a>' : '';
+		$ttvars['vars']['video'] = $fight['video'] ? '<a  target="_blank" href="'.$fight['video'].'">Р’С–РґРµРѕ</a>' : '';
+		boxers_tpl_vars('plugin.fights', $ttvars);
 		$tvars['vars']['fights'] .= $tpl->show('plugin.fights');
 	}
 	
 	$tpl->template('profile', $tpath['profile']);
-	$tpl->vars('profile', $tvars);
+	boxers_tpl_vars('profile', $tvars);
 	$template['vars']['mainblock'] = $tpl->show('profile');
 }
 
 function showRatings(){
 	global $mysql, $tpl, $template;
 	
-	$count = pluginGetVariable('boxers', 'ratings.count');
+	$count = (int) pluginGetVariable('boxers', 'ratings.count');
+	$template['vars']['boxer_random'] = '';
+	if ($count < 1) return;
 	
+	$activeRatings = array();
+	for ($i = 1; $i <= $count; $i++) {
+		$template['vars']['boxer_rating_'.$i] = '';
+		if (pluginGetVariable('boxers', 'orgs_'.$i)
+			&& (int) pluginGetVariable('boxers', 'weight_'.$i) > 0
+			&& (int) pluginGetVariable('boxers', 'rating.count_'.$i) > 0) {
+			$activeRatings[] = $i;
+		}
+	}
+	if (!$activeRatings) return;
+
 	$flags = parse_ini_file(extras_dir.'/boxers/flags.ini');
-	
-	$rnd = rand(1, $count);
-	
-	for($i=1; $i<=$count; $i++) {
-		
+	$rnd = $activeRatings[array_rand($activeRatings)];
+
+	foreach ($activeRatings as $i) {
 		$currentVar = 'boxer_rating_'.$i;
 		
 		$cacheFileName = md5($currentVar).'.txt';
@@ -147,13 +167,13 @@ function showRatings(){
 			if($tvars['vars']['position'] > 0){
 				if($tvars['vars']['position'] - $k > 1)
 					for($j=$k+1; $j<$tvars['vars']['position']; $j++)
-					$result .= ''.$j.'Вакантно'.'<br>';
+					$result .= ''.$j.'Р’Р°РєР°РЅС‚РЅРѕ'.'<br>';
 				$k = $tvars['vars']['position'];
 			}
 			
 			if($tvars['vars']['position'] == -6) $flag = true;
 			
-			$extra_position = 	array('—' => '—', '-6' => 'Чемпіон', '-5' => 'СуперЧемпіон', '-4' => 'Обєднаний Чемпіон', '-3' => 'Регулярний Чемпіон', '-2' => 'Тимчасовий Чемпіон', '-1' => 'Офіційний претендент');
+			$extra_position = 	array('вЂ”' => 'вЂ”', '-6' => 'Р§РµРјРїС–РѕРЅ', '-5' => 'РЎСѓРїРµСЂР§РµРјРїС–РѕРЅ', '-4' => 'РћР±С”РґРЅР°РЅРёР№ Р§РµРјРїС–РѕРЅ', '-3' => 'Р РµРіСѓР»СЏСЂРЅРёР№ Р§РµРјРїС–РѕРЅ', '-2' => 'РўРёРјС‡Р°СЃРѕРІРёР№ Р§РµРјРїС–РѕРЅ', '-1' => 'РћС„С–С†С–Р№РЅРёР№ РїСЂРµС‚РµРЅРґРµРЅС‚');
 				
 			if(array_key_exists($tvars['vars']['position'], $extra_position))
 				$tvars['vars']['position'] = $extra_position[$tvars['vars']['position']];
@@ -164,20 +184,20 @@ function showRatings(){
 				$tvars['vars'][$row] = $boxer[$row];
 												
 			$tvars['vars']['flag'] = '/engine/plugins/boxers/flags/'.$flags[$boxer['country']];
-			$tvars['vars']['photo'] = pluginGetVariable('boxers', 'photos.url').$boxer['photo'];
+			$tvars['vars']['photo'] = boxers_photo_path('url').$boxer['photo'];
 			$tvars['vars']['profile_link'] = generatePluginLink('boxers', 'profile', array('name' => $boxer['translit_name']), array(), false, true);
 	
 			$tpl -> template('entries', $tpath['entries']);
-			$tpl -> vars('entries', $tvars);
+			boxers_tpl_vars('entries', $tvars);
 			$result .= $tpl -> show('entries');
 		}
 		
-		if(!$flag) $result = 'Чемпіон вакантно'.$result; 
+		if(!$flag) $result = 'Р§РµРјРїС–РѕРЅ РІР°РєР°РЅС‚РЅРѕ'.$result; 
 		
 		unset($tvars);
 		
 		/*$orgs = array();
-		$orgs = unserialize(pluginGetVariable('boxers', 'organization'));
+		$orgs = boxers_get_organizations();
 
 		foreach($orgs as $row)
 			if($row['db_name'] == pluginGetVariable('boxers', 'orgs_'.$i)) {
@@ -188,7 +208,7 @@ function showRatings(){
 	    $tvars['vars']['entries'] = $result;
 
 		$tpl -> template('rating', $tpath['rating']);
-		$tpl -> vars('rating', $tvars);
+		boxers_tpl_vars('rating', $tvars);
 		
 		$template['vars'][$currentVar] = $tpl->show('rating');	
 		
@@ -207,21 +227,31 @@ function showRatingsPP(){
 	$tpath = locatePluginTemplates(array('plugin.ratings', 'plugin.rating.entries.all.one', 'plugin.rating.all.one', 'plugin.rating.all.all.entries', 'plugin.rating.all.all'), 'boxers', 1);
 	
 	$orgs = array();
-	$orgs = unserialize(pluginGetVariable('boxers', 'organization'));
+	$orgs = boxers_get_organizations();
 	
 	$weights = $mysql->select('SELECT * FROM '.prefix.'_boxers_weight_class', 1);
 	
-	$history = array('-1' => '—'); $h = array();
-	if(file_get_contents(extras_dir.'/boxers/history.txt'))
-		$h = unserialize(file_get_contents(extras_dir.'/boxers/history.txt')); 	
-	$history += $h;
-	unset($h);
-			
-	$org_get = $_GET['orgs'] ? $_GET['orgs'] : 'all';
-	$weight_get = $_GET['weights'] ? intval($_GET['weights']) : 'all'; 
-	$history_get =  isset($_GET['history']) ? intval($_GET['history']) : -1;
-	if(!array_key_exists($history_get, $history))
-		$history_get = -1;
+	$history = array('-1' => 'вЂ”');
+	foreach (boxers_history_dates() as $archiveDate) {
+		$history[$archiveDate] = $archiveDate;
+	}
+
+	$org_get = $_GET['orgs'] ?? 'all';
+	$weight_get = $_GET['weights'] ?? 'all';
+	if (!is_string($org_get) || ($org_get !== 'all'
+		&& !in_array($org_get, array_column($orgs, 'db_name'), true))) {
+		$org_get = 'all';
+	}
+	if ($weight_get !== 'all') {
+		$weight_get = is_scalar($weight_get) ? intval($weight_get) : 0;
+		if ($weight_get < 1) {
+			$weight_get = 'all';
+		}
+	}
+	$history_get = $_GET['history'] ?? '-1';
+	if (!is_string($history_get) || ($history_get !== '-1' && !array_key_exists($history_get, $history))) {
+		$history_get = '-1';
+	}
 	
 	$k = 0;
 	
@@ -243,7 +273,7 @@ function showRatingsPP(){
 			$db_rating = implode(' OR ', $db_rating);
 			$profileB = array('b.full_name', 'b.biography', 'b.birthday', 'b.country', 'b.photo', 'b.translit_name', 'b.wins', 'b.defeats', 'b.draws', 'b.debut', 'b.height', 'b.reach',
 						'b.stance', 'b.boxrecid', 'b.www', 'b.nickname', 'b.id');
-			$boxers = $mysql->select('SELECT h.*, h.weight as weight_class, '.implode(', ', $profileB).' FROM '.prefix.'_boxers_ratings_history h LEFT JOIN '.prefix.'_boxers b ON h.id_boxers = b.id WHERE ('.$db_rating.') AND date = '.db_squote($history[$history_get]));
+			$boxers = $mysql->select('SELECT h.*, h.weight as weight_class, '.implode(', ', $profileB).' FROM '.prefix.'_boxers_ratings_history h LEFT JOIN '.prefix.'_boxers b ON h.id_boxers = b.id WHERE ('.$db_rating.') AND date = '.db_squote($history_get));
 		} 
 		
 		foreach($weights as $weight){			
@@ -262,14 +292,14 @@ function showRatingsPP(){
 				$tvars['vars']['profile_link'] = generatePluginLink('boxers', 'profile', array('name' => $boxxer['translit_name']), array(), false, true);
 				
 				$tpl -> template('plugin.rating.all.all.entries', $tpath['plugin.rating.all.all.entries']);
-				$tpl -> vars('plugin.rating.all.all.entries', $tvars);
+				boxers_tpl_vars('plugin.rating.all.all.entries', $tvars);
 				
 				$flag_boxer ? $ttvars['vars'][$org['db_name'].'_'.$weight['id']] =  $tpl->show('plugin.rating.all.all.entries') : $ttvars['vars'][$org['db_name'].'_'.$weight['id']] = $lang['boxers:empty.all.all'];
 			}
 		}
 		
 		$tpl -> template('plugin.rating.all.all', $tpath['plugin.rating.all.all']);
-		$tpl -> vars('plugin.rating.all.all', $ttvars);
+		boxers_tpl_vars('plugin.rating.all.all', $ttvars);
 		$ratings = $tpl->show('plugin.rating.all.all');
 	}
 
@@ -281,7 +311,7 @@ function showRatingsPP(){
 			else {
 				$profileB = array('b.full_name', 'b.biography', 'b.birthday', 'b.country', 'b.photo', 'b.translit_name', 'b.wins', 'b.defeats', 'b.draws', 'b.debut', 'b.height', 'b.reach',
 						'b.stance', 'b.boxrecid', 'b.www', 'b.nickname', 'b.id');
-				$boxers = $mysql->select('SELECT h.*, '.implode(', ', $profileB).' FROM '.prefix.'_boxers_ratings_history h LEFT JOIN '.prefix.'_boxers b ON h.id_boxers = b.id WHERE h.rating_'.$org['db_name'].' AND weight = '.$weight_get.' AND date = '.db_squote($history[$history_get]).$orderby);
+				$boxers = $mysql->select('SELECT h.*, '.implode(', ', $profileB).' FROM '.prefix.'_boxers_ratings_history h LEFT JOIN '.prefix.'_boxers b ON h.id_boxers = b.id WHERE h.rating_'.$org['db_name'].' AND weight = '.$weight_get.' AND date = '.db_squote($history_get).$orderby);
 			}
 
 			$ttvars['vars']['entries'] = ''; 
@@ -305,25 +335,25 @@ function showRatingsPP(){
 				foreach($profile as $row)
 					$tvars['vars'][$row] = $boxer[$row];
 						
-				$extra_position = 	array('—' => '—', '-6' => 'Чемпіон', '-5' => 'СуперЧемпіон', '-4' => 'Обєднаний Чемпіон', '-3' => 'Регулярний Чемпіон', '-2' => 'Тимчасовий Чемпіон', '-1' => 'Офіційний претендент');
+				$extra_position = 	array('вЂ”' => 'вЂ”', '-6' => 'Р§РµРјРїС–РѕРЅ', '-5' => 'РЎСѓРїРµСЂР§РµРјРїС–РѕРЅ', '-4' => 'РћР±С”РґРЅР°РЅРёР№ Р§РµРјРїС–РѕРЅ', '-3' => 'Р РµРіСѓР»СЏСЂРЅРёР№ Р§РµРјРїС–РѕРЅ', '-2' => 'РўРёРјС‡Р°СЃРѕРІРёР№ Р§РµРјРїС–РѕРЅ', '-1' => 'РћС„С–С†С–Р№РЅРёР№ РїСЂРµС‚РµРЅРґРµРЅС‚');
 				
 				if(array_key_exists($tvars['vars']['position'], $extra_position))
 					$tvars['vars']['position'] = $extra_position[$tvars['vars']['position']];
 				
 				$tvars['vars']['flag'] = '/engine/plugins/boxers/flags/'.$flags[$boxer['country']];
-				$tvars['vars']['photo'] = pluginGetVariable('boxers', 'photos.url').$boxer['photo'];
+				$tvars['vars']['photo'] = boxers_photo_path('url').$boxer['photo'];
 				$tvars['vars']['profile_link'] = generatePluginLink('boxers', 'profile', array('name' => $boxer['translit_name']), array(), false, true);
 				
 				$tpl -> template('plugin.rating.entries.all.one', $tpath['plugin.rating.entries.all.one']);
-				$tpl -> vars('plugin.rating.entries.all.one', $tvars);
+				boxers_tpl_vars('plugin.rating.entries.all.one', $tvars);
 				$ttvars['vars']['entries'] .= $tpl->show('plugin.rating.entries.all.one');
 			}
 				
-			if(!$flag) $ttvars['vars']['entries'] = 'Чемпіон вакантно'.$ttvars['vars']['entries']; 
+			if(!$flag) $ttvars['vars']['entries'] = 'Р§РµРјРїС–РѕРЅ РІР°РєР°РЅС‚РЅРѕ'.$ttvars['vars']['entries']; 
 			
 			$ttvars['vars']['name'] = $org['name'];
 			$tpl -> template('plugin.rating.all.one', $tpath['plugin.rating.all.one']);
-			$tpl -> vars('plugin.rating.all.one', $ttvars);
+			boxers_tpl_vars('plugin.rating.all.one', $ttvars);
 			$ratings .= $tpl -> show('plugin.rating.all.one');
 			
 		}
@@ -338,7 +368,7 @@ function showRatingsPP(){
 			else {
 				$profileB = array('b.full_name', 'b.biography', 'b.birthday', 'b.country', 'b.photo', 'b.translit_name', 'b.wins', 'b.defeats', 'b.draws', 'b.debut', 'b.height', 'b.reach',
 						'b.stance', 'b.boxrecid', 'b.www', 'b.nickname', 'b.id');
-				$boxers = $mysql->select('SELECT h.*, '.implode(', ', $profileB).' FROM '.prefix.'_boxers_ratings_history h LEFT JOIN '.prefix.'_boxers b ON h.id_boxers = b.id WHERE h.rating_'.$org_get.' AND h.weight = '.$weight['id'].' AND date = '.db_squote($history[$history_get]).$orderby);
+				$boxers = $mysql->select('SELECT h.*, '.implode(', ', $profileB).' FROM '.prefix.'_boxers_ratings_history h LEFT JOIN '.prefix.'_boxers b ON h.id_boxers = b.id WHERE h.rating_'.$org_get.' AND h.weight = '.$weight['id'].' AND date = '.db_squote($history_get).$orderby);
 			}
 			
 			$ttvars['vars']['entries'] = '';
@@ -362,25 +392,25 @@ function showRatingsPP(){
 				foreach($profile as $row)
 					$tvars['vars'][$row] = $boxer[$row];
 				
-				$extra_position = 	array('—' => '—', '-6' => 'Чемпіон', '-5' => 'СуперЧемпіон', '-4' => 'Обєднаний Чемпіон', '-3' => 'Регулярний Чемпіон', '-2' => 'Тимчасовий Чемпіон', '-1' => 'Офіційний претендент');
+				$extra_position = 	array('вЂ”' => 'вЂ”', '-6' => 'Р§РµРјРїС–РѕРЅ', '-5' => 'РЎСѓРїРµСЂР§РµРјРїС–РѕРЅ', '-4' => 'РћР±С”РґРЅР°РЅРёР№ Р§РµРјРїС–РѕРЅ', '-3' => 'Р РµРіСѓР»СЏСЂРЅРёР№ Р§РµРјРїС–РѕРЅ', '-2' => 'РўРёРјС‡Р°СЃРѕРІРёР№ Р§РµРјРїС–РѕРЅ', '-1' => 'РћС„С–С†С–Р№РЅРёР№ РїСЂРµС‚РµРЅРґРµРЅС‚');
 				
 				if(array_key_exists($tvars['vars']['position'], $extra_position))
 					$tvars['vars']['position'] = $extra_position[$tvars['vars']['position']];
 
 				$tvars['vars']['flag'] = '/engine/plugins/boxers/flags/'.$flags[$boxer['country']];
-				$tvars['vars']['photo'] = pluginGetVariable('boxers', 'photos.url').$boxer['photo'];
+				$tvars['vars']['photo'] = boxers_photo_path('url').$boxer['photo'];
 				$tvars['vars']['profile_link'] = generatePluginLink('boxers', 'profile', array('name' => $boxer['translit_name']), array(), false, true);
 				
 				$tpl -> template('plugin.rating.entries.all.one', $tpath['plugin.rating.entries.all.one']);
-				$tpl -> vars('plugin.rating.entries.all.one', $tvars);
+				boxers_tpl_vars('plugin.rating.entries.all.one', $tvars);
 				$ttvars['vars']['entries'] .= $tpl->show('plugin.rating.entries.all.one');
 			}
 			
-			if(!$flag) $ttvars['vars']['entries'] = 'Чемпіон вакантно'.$ttvars['vars']['entries']; 
+			if(!$flag) $ttvars['vars']['entries'] = 'Р§РµРјРїС–РѕРЅ РІР°РєР°РЅС‚РЅРѕ'.$ttvars['vars']['entries']; 
 			
 			$ttvars['vars']['name'] = $weight['name'];
 			$tpl -> template('plugin.rating.all.one', $tpath['plugin.rating.all.one']);
-			$tpl -> vars('plugin.rating.all.one', $ttvars);
+			boxers_tpl_vars('plugin.rating.all.one', $ttvars);
 			$ratings .= $tpl -> show('plugin.rating.all.one');
 		}
 	}
@@ -393,7 +423,7 @@ function showRatingsPP(){
 			else {
 				$profileB = array('b.full_name', 'b.biography', 'b.birthday', 'b.country', 'b.photo', 'b.translit_name', 'b.wins', 'b.defeats', 'b.draws', 'b.debut', 'b.height', 'b.reach',
 						'b.stance', 'b.boxrecid', 'b.www', 'b.nickname', 'b.id');
-				$boxers = $mysql->select('SELECT h.*, '.implode(', ', $profileB).' FROM '.prefix.'_boxers_ratings_history h LEFT JOIN '.prefix.'_boxers b ON h.id_boxers = b.id WHERE h.rating_'.$org_get.' AND h.weight = '.$weight_get.' AND date = '.db_squote($history[$history_get]).$orderby);
+				$boxers = $mysql->select('SELECT h.*, '.implode(', ', $profileB).' FROM '.prefix.'_boxers_ratings_history h LEFT JOIN '.prefix.'_boxers b ON h.id_boxers = b.id WHERE h.rating_'.$org_get.' AND h.weight = '.$weight_get.' AND date = '.db_squote($history_get).$orderby);
 			}
 			
 			$ttvars['vars']['entries'] = '';
@@ -418,25 +448,25 @@ function showRatingsPP(){
 				foreach($profile as $row)
 					$tvars['vars'][$row] = $boxer[$row];
 				
-				$extra_position = 	array('—' => '—', '-6' => '<h4>Чемпіон</h4>', '-5' => '<h4>СуперЧемпіон</h4>', '-4' => '<h4>Обєднаний Чемпіон</h4>', '-3' => '<h4>Регулярний Чемпіон</h4>', '-2' => '<h4>Тимчасовий Чемпіон</h4>', '-1' => '<h4>Офіційний претендент</h4>');
+				$extra_position = 	array('вЂ”' => 'вЂ”', '-6' => '<h4>Р§РµРјРїС–РѕРЅ</h4>', '-5' => '<h4>РЎСѓРїРµСЂР§РµРјРїС–РѕРЅ</h4>', '-4' => '<h4>РћР±С”РґРЅР°РЅРёР№ Р§РµРјРїС–РѕРЅ</h4>', '-3' => '<h4>Р РµРіСѓР»СЏСЂРЅРёР№ Р§РµРјРїС–РѕРЅ</h4>', '-2' => '<h4>РўРёРјС‡Р°СЃРѕРІРёР№ Р§РµРјРїС–РѕРЅ</h4>', '-1' => '<h4>РћС„С–С†С–Р№РЅРёР№ РїСЂРµС‚РµРЅРґРµРЅС‚</h4>');
 				
 				if(array_key_exists($tvars['vars']['position'], $extra_position))
 					$tvars['vars']['position'] = $extra_position[$tvars['vars']['position']];
 
 				$tvars['vars']['flag'] = '/engine/plugins/boxers/flags/'.$flags[$boxer['country']];
-				$tvars['vars']['photo'] = pluginGetVariable('boxers', 'photos.url').$boxer['photo'];
+				$tvars['vars']['photo'] = boxers_photo_path('url').$boxer['photo'];
 				$tvars['vars']['profile_link'] = generatePluginLink('boxers', 'profile', array('name' => $boxer['translit_name']), array(), false, true);
 				
 				$tpl -> template('plugin.rating.entries.all.one', $tpath['plugin.rating.entries.all.one']);
-				$tpl -> vars('plugin.rating.entries.all.one', $tvars);
+				boxers_tpl_vars('plugin.rating.entries.all.one', $tvars);
 				$ttvars['vars']['entries'] .= $tpl->show('plugin.rating.entries.all.one');
 			}
 			
-			if(!$flag) $ttvars['vars']['entries'] = 'Чемпіон вакантно'.$ttvars['vars']['entries']; 
+			if(!$flag) $ttvars['vars']['entries'] = 'Р§РµРјРїС–РѕРЅ РІР°РєР°РЅС‚РЅРѕ'.$ttvars['vars']['entries']; 
 			
 			$ttvars['vars']['name'] = '';
 			$tpl -> template('plugin.rating.all.one', $tpath['plugin.rating.all.one']);
-			$tpl -> vars('plugin.rating.all.one', $ttvars);
+			boxers_tpl_vars('plugin.rating.all.one', $ttvars);
 			$ratings .= $tpl -> show('plugin.rating.all.one');
 	}
 
@@ -449,7 +479,7 @@ function showRatingsPP(){
 	$tvars['vars']['ratings'] = $ratings;
 	
 	$tpl -> template('plugin.ratings', $tpath['plugin.ratings']);
-	$tpl -> vars('plugin.ratings', $tvars);
+	boxers_tpl_vars('plugin.ratings', $tvars);
 		
 	$template['vars']['mainblock'] = $tpl->show('plugin.ratings');	
 	
@@ -457,11 +487,18 @@ function showRatingsPP(){
 
 function showAllBoxers(){
 
-	global $mysql, $tpl, $template;
+	global $mysql, $tpl, $template, $lang;
 	
 	$letters = $mysql->select('SELECT SUBSTRING(full_name, 1, 1) AS letter FROM '.prefix.'_boxers GROUP BY letter ORDER BY letter', 1);
 	$boxers = $mysql->select('SELECT full_name, translit_name, SUBSTRING(full_name,1,1) AS letter FROM '.prefix.'_boxers', 1);
-	
+
+	if ($letters === null || $letters === false || $boxers === null || $boxers === false) {
+		throw new RuntimeException('Unable to load boxers list');
+	}
+
+	$list = array();
+	$ttvars['vars']['entries'] = $boxers ? '' : $lang['boxers:no_boxers'];
+
 	foreach($letters as $letter)
         $list[$letter['letter']] = array();
 		
@@ -478,11 +515,11 @@ function showAllBoxers(){
 			$tvars['vars']['boxers'] .= '<a  target="_blank" href="'.generatePluginLink('boxers', 'profile', array('name' => $value['translit_name']), array(), false, true).'">'.$value['full_name'].'</a><br />';
 		}
 		$tpl->template('plugin.letter', $tpath['plugin.letter']);
-		$tpl->vars('plugin.letter', $tvars);
+		boxers_tpl_vars('plugin.letter', $tvars);
 		$ttvars['vars']['entries'] .= $tpl->show('plugin.letter');
 	}	
 	
 	$tpl->template('plugin.alphabet', $tpath['plugin.alphabet']);
-	$tpl->vars('plugin.alphabet', $ttvars);
+	boxers_tpl_vars('plugin.alphabet', $ttvars);
 	$template['vars']['mainblock'] .= $tpl->show('plugin.alphabet');
 }

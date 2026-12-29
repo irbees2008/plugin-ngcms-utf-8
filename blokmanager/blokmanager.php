@@ -3,7 +3,7 @@
 // Protect against hack attempts
 if (!defined('NGCMS')) die ('HAL');
 
-add_act('index', 'plugin_blokmanager');
+add_act('index_post', 'plugin_blokmanager');
 $plugin_blokmanager_data = array('stat' => false, 'stat_id' => null, 'cat' => false, 'cat_id' => null, 'main' => false);
 class BlokManagerStaticFilter extends StaticFilter {
 	function showStatic($staticID, $SQLstatic, &$tvars, $mode) { 
@@ -15,7 +15,7 @@ class BlokManagerStaticFilter extends StaticFilter {
 }
 register_filter('static','blokmanager', new BlokManagerStaticFilter);
 
-function plugin_blokmanager($params)
+function plugin_blokmanager($params = [])
 {	
 	global $template, $config, $CurrentHandler, $catmap,$catz, $mysql, $plugin_blokmanager_data;
 	$var = pluginGetVariable('blokmanager', 'data');
@@ -23,7 +23,7 @@ function plugin_blokmanager($params)
 	$menuarray=pluginGetVariable('blokmanager', 'menudata');
 	if (!is_array($var)) return;
 
-	if ($CurrentHandler['params'][0] == '/') $plugin_blokmanager_data['main'] = true;
+	if (($CurrentHandler['params'][0] ?? null) === '/') $plugin_blokmanager_data['main'] = true;
 	if (isset($CurrentHandler['params']['catid'])) 
 	{
 		$plugin_blokmanager_data['cat'] = true;
@@ -36,7 +36,7 @@ function plugin_blokmanager($params)
 	}
 	$t_time = time();
 	$childmap=generate_ChildMap();
-	$defs = pluginGetVariable('blokmanager', 'deftemplates');
+	$defs = (array) pluginGetVariable('blokmanager', 'deftemplates');
 	foreach ($var as $k => $v)
 	{
 		if (!$k) continue;
@@ -53,7 +53,7 @@ function plugin_blokmanager($params)
 					$if_view = false;
 			}
 			if (!$if_view) continue;
-			if (is_array($vv['location']))
+			if (is_array($vv['location'] ?? null) && $vv['location'])
 			{
 				$if_view = false;
 				$if_break = false;
@@ -122,13 +122,14 @@ function plugin_blokmanager($params)
 			}
 			if ($vv['type']==3)
 			{
+				$blokcode = '';
 				$cacheFileName =md5('blokmanager'.$kk.$vv['type']).$vv['menuid'].'.txt';
 				$cacheData = cacheRetrieveFile($cacheFileName, 30000, 'blokmanager');
-				if ($cacheData != false) {
+				if ($cacheData !== false) {
 					$template['vars'][$k] .= $cacheData;
 					continue;
 										}
-				foreach ($menuarray as $menu=>$param)
+				foreach ((array) $menuarray as $menu=>$param)
 				{
 					if ($menu==$vv['menuid'])
 					{
@@ -139,7 +140,7 @@ function plugin_blokmanager($params)
 						$levelcode=array();
 						$perrowdo=0;
 						$catselected=explode('|',$param['menucatids']);
-						$coderow=($param['menutemplate'])?$param['menutemplate']:$defs['defmenurow'];
+						$coderow = !empty($param['menutemplate']) ? $param['menutemplate'] : ($defs['defmenurow'] ?? '<li>[caticon][mark]<a href="[caturl]">[catname]</a></li>');
 						$levelcode=explode('###NextLevel###',$coderow);
 						$perrow=explode('###INROW###',$coderow);
 							if (sizeof($perrow)>1){$delim=explode('###DELIM###',$perrow[1]);$perrowdo=1;}
@@ -162,7 +163,7 @@ function plugin_blokmanager($params)
 								}
 								else
 								{ 
-									$code=(sizeof($levelcode)>1)?$levelcode[$rlevel]:$coderow;
+									$code=(sizeof($levelcode)>1)?($levelcode[$rlevel] ?? end($levelcode)):$coderow;
 								}
 								$coll[]=$val['id'];
 								$prevlev=$val['poslevel'];
@@ -170,7 +171,8 @@ function plugin_blokmanager($params)
 								$code=($val['icon'])?preg_replace("#\[caticon\]#is",'<img src="'.$val['icon'].'" border="0" align="center" alt='.$val['name'].'""><br>',$code):preg_replace("#\[caticon\]#is",'<img src="/uploads/images/111/file_broken.png" border="0" align="center" alt='.$val['name'].'""><br>',$code);
 								$code=preg_replace("#\[mark\]#is",str_repeat($param['levelmark'], $markrepeat),$code);
 								$code=preg_replace("#\[catid\]#is",$val['id'],$code);
-								$code=preg_replace("#\[caturl\]#is",'/'.$val['alt'].'.html',$code);
+								$categoryUrl = !empty($val['alt_url']) ? $val['alt_url'] : generateLink('news', 'by.category', ['category' => $val['alt'], 'catid' => $val['id']]);
+								$code=str_ireplace('[caturl]', htmlspecialchars($categoryUrl, ENT_QUOTES, 'UTF-8'), $code);
 								if ($val['posts']!=0 && $val['poslevel']>1)
 								{
 									$code=preg_replace("#\[catname\]#is",'<b>'.strtoupper($val['name']).'</b>',$code);
@@ -218,8 +220,7 @@ function plugin_blokmanager($params)
 				{
 					if ($row['outerblok'])
 					{
-						$rescode= preg_replace("#\[blokname\]#is", $vv['description'], $row['outerblok']);
-						$rescode= preg_replace("#\[blokcode\]#is",$blokcode, $rescode);
+						$rescode = str_ireplace(['[blokname]', '[blokcode]'], [$vv['description'], $blokcode], $row['outerblok']);
 					}
 					else
 					{
@@ -234,7 +235,7 @@ function plugin_blokmanager($params)
 				
 				$rescode = '';
 				$codear=array();
-					if ($vv['period']==0)
+					if ((int) $vv['period'] <= 0)
 					{
 						if (is_array($row = $mysql->record('select `blokcode`,`outerblok` from '.prefix.'_blokmanager where `id`='.db_squote($kk))))
 						{
@@ -243,8 +244,7 @@ function plugin_blokmanager($params)
 							$codelen=count($codear);
 							if ($row['outerblok'])
 							{
-								$rescode= preg_replace("#\[blokname\]#is", $vv['description'], $row['outerblok']);
-								$rescode= preg_replace("#\[blokcode\]#is",$codear[mt_rand(0,$codelen-1)], $rescode);
+								$rescode = str_ireplace(['[blokname]', '[blokcode]'], [$vv['description'], $codear[mt_rand(0,$codelen-1)]], $row['outerblok']);
 							}
 							else
 							{
@@ -254,13 +254,14 @@ function plugin_blokmanager($params)
 					}
 					else
 					{
-						$partnum=intval(($t_time-$vv['start_viewperiod'])/($vv['period']*60));
-						$timediff=$vv['period']*60-(($t_time-$vv['start_viewperiod'])-($vv['period']*60*$partnum));
+						$elapsed = max(0, $t_time - (int) $vv['start_viewperiod']);
+						$partnum = intdiv($elapsed, $vv['period'] * 60);
 						$cacheFileName = md5('blokmanager'.$kk.$vv['type']).'.txt';
-						$cacheData = cacheRetrieveFile($cacheFileName, $timediff, 'blokmanager');
-						if ($cacheData != false) 
+						$cacheData = cacheRetrieveFile($cacheFileName, $vv['period'] * 60, 'blokmanager');
+						$cachedPeriod = $cacheData !== false ? json_decode($cacheData, true) : null;
+						if (is_array($cachedPeriod) && ($cachedPeriod['period'] ?? null) === $partnum && is_string($cachedPeriod['content'] ?? null))
 						{
-							$template['vars'][$k] .= $cacheData;
+							$template['vars'][$k] .= $cachedPeriod['content'];
 							continue;
 						}
 						if (is_array($row = $mysql->record('select `blokcode`,`outerblok` from '.prefix.'_blokmanager where `id`='.db_squote($kk))))
@@ -276,8 +277,7 @@ function plugin_blokmanager($params)
 								}
 								if ($row['outerblok'])
 								{
-									$rescode= preg_replace("#\[blokname\]#is", $vv['description'], $row['outerblok']);
-									$rescode= preg_replace("#\[blokcode\]#is",$codear[$partnum], $rescode);
+									$rescode = str_ireplace(['[blokname]', '[blokcode]'], [$vv['description'], $codear[$partnum]], $row['outerblok']);
 								}
 								else
 								{
@@ -285,7 +285,7 @@ function plugin_blokmanager($params)
 								}
 							}
 						}
-						cacheStoreFile($cacheFileName, $rescode, 'blokmanager');
+						cacheStoreFile($cacheFileName, json_encode(['period' => $partnum, 'content' => $rescode]), 'blokmanager');
 					}
 
 					$template['vars'][$k] .= $rescode;
@@ -299,13 +299,17 @@ function plugin_blokmanager($params)
 					$code = $row['blokcode'];
 				}
 				ob_start();
-				@eval($code);
-				$out2 = ob_get_contents();
-				ob_end_clean();
-				if ($row['outerblok'])
+				try {
+					eval($code);
+					$out2 = ob_get_clean();
+				} catch (Throwable $e) {
+					ob_end_clean();
+					error_log('blokmanager: PHP block ' . (int) $kk . ' failed: ' . $e->getMessage());
+					continue;
+				}
+				if (!empty($row['outerblok']))
 				{
-					$code= preg_replace("#\[blokname\]#is", $vv['description'], $row['outerblok']);
-					$out2= preg_replace("#\[blokcode\]#is", $out2, $code);
+					$out2 = str_ireplace(['[blokname]', '[blokcode]'], [$vv['description'], $out2], $row['outerblok']);
 				}
 				$template['vars'][$k] .= $out2;
 			}
@@ -313,7 +317,7 @@ function plugin_blokmanager($params)
 			{
 				$cacheFileName = md5('blokmanager'.$kk.$vv['type']).'.txt';
 				$cacheData = cacheRetrieveFile($cacheFileName, 30000, 'blokmanager');
-				if ($cacheData != false) {
+				if ($cacheData !== false) {
 					$template['vars'][$k] .= $cacheData;
 					continue;
 				}
@@ -323,8 +327,7 @@ function plugin_blokmanager($params)
 					$code = $vv['type']?nl2br(htmlspecialchars($row['blokcode'])):$row['blokcode'];
 					if ($row['outerblok'])
 					{
-						$rescode= preg_replace("#\[blokname\]#is", $vv['description'], $row['outerblok']);
-						$rescode= preg_replace("#\[blokcode\]#is", $code, $rescode);
+						$rescode = str_ireplace(['[blokname]', '[blokcode]'], [$vv['description'], $code], $row['outerblok']);
 					}
 					else
 					{
@@ -338,8 +341,6 @@ function plugin_blokmanager($params)
 			
 
 		}
-		if ($if_brek)
-			break;
 	}
 }
 function generate_ChildMap()

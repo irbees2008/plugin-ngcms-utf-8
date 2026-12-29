@@ -1,28 +1,28 @@
-<div style="text-align : left;">
-<table class="content" border="0" cellspacing="0" cellpadding="0" align="center">
-<tr>
-<td width="100%" colspan="2" class="contentHead"><img src="{skins_url}/images/nav.gif" hspace="8" alt="" /><a href="admin.php?mod=extras">{l_extras}</a></td>
-</tr>
-<tr><td>&nbsp;</td></tr>
-<tr>
-<td width="100%" colspan="2" class="contentHead"><img src="{skins_url}/images/nav.gif" hspace="8" alt="" />{l_config_text}: blokmanager => {action} </td>
-</tr>
-<tr><td>&nbsp;</td></tr>
-</table>
-
-<table border="0" cellspacing="0" cellpadding="0" width="100%">
-<tr align="center">
-<td width="100%" class="contentNav" align="center">
-<input type="button" onmousedown="javascript:window.location.href='{admin_url}/admin.php?mod=extra-config&plugin=blokmanager'" value="{l_blokmanager:button_general}" class="navbutton" />
-<input type="button" onmousedown="javascript:window.location.href='{admin_url}/admin.php?mod=extra-config&plugin=blokmanager&action=menulist'" value="{l_blokmanager:button_menu_list}" class="navbutton" />
-<input type="button" onmousedown="javascript:window.location.href='{admin_url}/admin.php?mod=extra-config&plugin=blokmanager&action=menuadd'" value="{l_blokmanager:button_menu_add}" class="navbutton" />
-<input type="button" onmousedown="javascript:window.location.href='{admin_url}/admin.php?mod=extra-config&plugin=blokmanager&action=list'" value="{l_blokmanager:button_list}" class="navbutton" />
-<input type="button" onmousedown="javascript:window.location.href='{admin_url}/admin.php?mod=extra-config&plugin=blokmanager&action=add'" value="{l_blokmanager:button_add}" class="navbutton" />
-
-</td>
-</tr>
-</table><br />
-
-{entries}
-
+<div class="container-fluid">
+  <div class="row mb-2">
+    <div class="col-sm-6"><h1 class="m-0 text-dark">blokmanager</h1></div>
+    <div class="col-sm-6">
+      <ol class="breadcrumb float-sm-right">
+        <li class="breadcrumb-item"><a href="admin.php"><i class="fa fa-home"></i></a></li>
+        <li class="breadcrumb-item"><a href="admin.php?mod=extras">{{ lang['extras']|e }}</a></li>
+        <li class="breadcrumb-item active">blokmanager — {{ action|e }}</li>
+      </ol>
+    </div>
+  </div>
 </div>
+<div class="card plugin-settings-card">
+  <h5 class="card-header d-flex justify-content-between align-items-center" data-plugin-settings-header>
+    <span>blokmanager</span>{{ documentation_button|raw }}
+  </h5>
+  <div class="card-body plugin-settings-content">
+    <ul class="nav nav-tabs nav-fill mb-3 d-md-flex d-block">
+      <li class="nav-item"><a class="nav-link{% if active_tab == 'general' %} active{% endif %}" href="?mod=extra-config&amp;plugin=blokmanager">{{ lang['blokmanager:button_general']|e }}</a></li>
+      <li class="nav-item"><a class="nav-link{% if active_tab == 'menulist' %} active{% endif %}" href="?mod=extra-config&amp;plugin=blokmanager&amp;action=menulist">{{ lang['blokmanager:button_menu_list']|e }}</a></li>
+      <li class="nav-item"><a class="nav-link{% if active_tab == 'menuadd' %} active{% endif %}" href="?mod=extra-config&amp;plugin=blokmanager&amp;action=menuadd">{{ lang['blokmanager:button_menu_add']|e }}</a></li>
+      <li class="nav-item"><a class="nav-link{% if active_tab == 'list' %} active{% endif %}" href="?mod=extra-config&amp;plugin=blokmanager&amp;action=list">{{ lang['blokmanager:button_list']|e }}</a></li>
+      <li class="nav-item"><a class="nav-link{% if active_tab == 'add' %} active{% endif %}" href="?mod=extra-config&amp;plugin=blokmanager&amp;action=add">{{ lang['blokmanager:button_add']|e }}</a></li>
+    </ul>
+    {{ entries|raw }}
+  </div>
+</div>
+{{ documentation_modal|raw }}

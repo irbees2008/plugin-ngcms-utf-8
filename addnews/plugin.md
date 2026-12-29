@@ -44,4 +44,4 @@ Facebook: http://www.facebook.com/khadorkin
 Twitter: http://twitter.com/khadorkin
 Google Buzz: http://www.google.com/profiles/khader86#buzz
 Skype: skype:dzmitry.khadorkin?call
-Плагин устарел !!!
+# Плагин устарел !!!

@@ -1,2 +1,2 @@
-{position} <img src="{flag}"> <a href="{profile_link}">{full_name} </a>
+{{ position|e }} <img src="{{ flag|e }}"> <a href="{{ profile_link|e }}">{{ full_name|raw }} </a>
 <br />

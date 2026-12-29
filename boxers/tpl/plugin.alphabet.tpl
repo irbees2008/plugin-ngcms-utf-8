@@ -5,7 +5,7 @@
         <div class="brt">
         </div>
         <div class="bct">
-           Всі боксери</div>
+           Р’СЃС– Р±РѕРєСЃРµСЂРё</div>
         <div class="clr">
         </div>
     </div>
@@ -14,11 +14,11 @@
             <div class="bcr">
                 <div class="bcc">
                     <div class="bline">
-<div class="fooltext">    
+<div class="fooltext">
 
 
 
-{entries}
+{{ entries|raw }}
 
 
 
@@ -42,7 +42,7 @@
                 <div class="bsr">
                 </div>
                 <div class="bsc">
-                    <a href="/plugin/boxers/ratings/">всі рейтинги</a></div>
+                    <a href="/plugin/boxers/ratings/">РІСЃС– СЂРµР№С‚РёРЅРіРё</a></div>
                 <div class="clr">
                 </div>
             </div>

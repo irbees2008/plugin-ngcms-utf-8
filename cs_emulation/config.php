@@ -1,867 +1,279 @@
 <?php
-
-// Protect against hack attempts
-if (!defined('NGCMS')) die('HAL');
-
-switch ($_REQUEST['action'])
-{
-    // Добавление соревнования
-    case 'tournament_add':
-        if (tournament_add(trim($_REQUEST['name']), $_REQUEST['type'], $_REQUEST['team_count']))
-        {
-            tournament_list();
-        }
-    break;
-
-    // Редактирование соревнования
-    case 'tournament_edit':
-        if (tournament_edit($_REQUEST['id'], trim($_REQUEST['name'])))
-        {
-            tournament_list();
-        }
-    break;
-
-    // Удаление соревнования
-    case 'tournament_delete':
-        tournament_delete(array_keys($_REQUEST['delete']));
-        tournament_list();
-    break;
-
-    // Список игр соревнования
-    case 'game_list':
-        tournament_menu($_REQUEST['tid']);
-        game_list($_REQUEST['tid']);
-    break;
-
-    // Добавление игры
-    case 'game_add':
-        tournament_menu($_REQUEST['tid']);
-        if (game_add($_REQUEST['tid'], trim($_REQUEST['map']), $_REQUEST['team'], $_REQUEST['score']))
-        {
-            game_list($_REQUEST['tid']);
-        }
-    break;
-
-    // Редактирование игры
-    case 'game_edit':
-        tournament_menu($_REQUEST['tid']);
-        if (game_edit($_REQUEST['tid'], $_REQUEST['id'], trim($_REQUEST['map']), $_REQUEST['team'], $_REQUEST['score']))
-        {
-            game_list($_REQUEST['tid']);
-        }
-    break;
-
-    // Удаление игры
-    case 'game_delete':
-        tournament_menu($_REQUEST['tid']);
-        game_delete($_REQUEST['tid'], $_REQUEST['id']);
-        game_list($_REQUEST['tid']);
-    break;
-
-    // Список команд
-    case 'team_list':
-        tournament_menu($_REQUEST['tid']);
-        team_list($_REQUEST['tid']);
-    break;
-
-    // Добавление команды
-    case 'team_add':
-        tournament_menu($_REQUEST['tid']);
-        if (team_add($_REQUEST['tid'], trim($_REQUEST['name']), $_REQUEST['group'], $_REQUEST['flag']))
-        {
-            team_list($_REQUEST['tid']);
-        }
-    break;
-
-    // Редактирование команды
-    case 'team_edit':
-        tournament_menu($_REQUEST['tid']);
-        if (team_edit($_REQUEST['tid'], $_REQUEST['id'], trim($_REQUEST['name']), $_REQUEST['group'], $_REQUEST['flag']))
-        {
-            team_list($_REQUEST['tid']);
-        }
-    break;
-
-    // Удаление команды
-    case 'team_delete':
-        tournament_menu($_REQUEST['tid']);
-        team_delete($_REQUEST['tid'], array_keys($_REQUEST['delete']));
-        team_list($_REQUEST['tid']);
-    break;
-
-    // Список соревнований
-    default:
-        tournament_list();
-    break;
+if (!defined('NGCMS')) {
+    die('HAL');
 }
+require_once __DIR__ . '/storage.php';
 
-// ===================================================================
-// BEGIN: ** TOURNAMENT FUNCTIONS **
-// ===================================================================
-
-function tournament_menu($id)
+function cs_admin_number($value, $min = 1, $max = 2147483647)
 {
-    global $mysql, $plugin, $tpl;
-
-    $id = intval($id);
-    list($row) = $mysql->select("SELECT * FROM ".prefix."_cs_tournament WHERE `id` = {$id}");
-
-    $tpath = extras_dir . "/{$plugin}/tpl/admin/tournament/";
-    $tpl->template('menu', $tpath);
-    $tpl->vars('menu', array(
-        'vars' => array(
-            'plugin' => $plugin,
-            'id' => $row['id'],
-            'tournament' => $row['name']
-        )
-    ));
-    echo $tpl->show('menu');
-}
-
-function tournament_list()
-{
-    global $mysql, $plugin, $tpl;
-
-    $tpath = extras_dir . "/{$plugin}/tpl/admin/tournament/";
-
-    $type = array('Групповая стадия', 'Single elimination', 'Double elimination');
-    $team_count = array('--', 4, 8, 16, 32);
-
-    $entries = '';
-    foreach ($mysql->select("SELECT * FROM ".prefix."_cs_tournament ORDER BY `timestamp` DESC") as $row)
-    {
-        $tpl->template('table_entry', $tpath);
-        $tpl->vars('table_entry', array(
-            'vars' => array(
-                'plugin' => $plugin,
-                'id' => $row['id'],
-                'date' => date('d.m.Y // H:i', $row['timestamp']),
-                'name' => $row['name'],
-                '[link]' => "<a href=\"?mod=extra-config&amp;plugin={$plugin}&amp;action=game_list&amp;tid={$row['id']}\">",
-                '[/link]' => '</a>',
-                'type' => $type[$row['type']],
-                'team_count' => $team_count[$row['team_count']],
-                'code' => "{l_cs_{$row['id']}}",
-            )
-        ));
-        $entries .= $tpl->show('table_entry');
+    $number = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
+    if ($number === false) {
+        throw new RuntimeException('Указано недопустимое число.');
     }
-
-    $tpl->template('table', $tpath);
-    $tpl->vars('table', array(
-        'vars' => array(
-            'plugin' => $plugin,
-            'entries' => $entries
-        )
-    ));
-    echo $tpl->show('table');
+    return $number;
 }
 
-function tournament_add($name, $type, $team_count)
+function cs_admin_text($value, $max)
 {
-    global $plugin, $mysql;
-
-if (!empty($name) && isset($type))
-    {
-        $name = db_squote($name);
-        $time = time();
-        if ($type == 0)
-        {
-            $team_count = 0;
-        }
-        $mysql->query("INSERT INTO ".prefix."_cs_tournament (`name`, `type`, `team_count`, `timestamp`) values ({$name}, {$type}, {$team_count}, {$time})");
-
-        if ($type != 0)
-        {
-            $id = mysql_insert_id($mysql->connect);
-
-            $type_array = array('', 'single', 'double');
-            $type = $type_array[$type];
-
-            $team_count_array = array(0, 4, 8, 16, 32);
-            $team_count = $team_count_array[$team_count];
-
-            cacheStoreFile("tournament_{$id}.txt", file_get_contents(extras_dir . "/{$plugin}/tpl/admin/game/" . $type . "_" . $team_count . ".html"), $plugin);
-        }
-
-        @unlink(get_plugcache_dir($plugin) . "tournaments.txt");
-        return true;
+    if (!is_string($value) || trim($value) === '' || mb_strlen(trim($value), 'UTF-8') > $max) {
+        throw new RuntimeException('Заполните текстовое поле; его длина не должна превышать ' . $max . ' символов.');
     }
-    else
-    {
-        global $tpl;
+    return trim($value);
+}
 
-        $type = '';
-        $i = 0;
-        foreach (array('Групповая стадия', 'Single elimination', 'Double elimination') as $value)
-        {
-            $type .= "<option value=\"{$i}\">{$value}</option>";
-            $i++;
+function cs_admin_transaction($callback)
+{
+    cs_query('BEGIN');
+    try {
+        $callback();
+        cs_query('COMMIT');
+    } catch (Throwable $e) {
+        global $mysql;
+        if (!$mysql->query('ROLLBACK')) {
+            error_log('CS Emulation: rollback failed.');
         }
-
-        $team_count = '';
-        $i = 1;
-        foreach (array(4, 8, 16,32) as $value)
-        {
-            $team_count .= "<option value=\"{$i}\">{$value}</option>";
-            $i++;
-        }
-
-        $tpath = extras_dir . "/{$plugin}/tpl/admin/tournament/";
-        $tpl->template('form', $tpath);
-        $tpl->vars('form', array(
-            'vars' => array(
-                'plugin' => $plugin,
-                'action' => 'tournament_add',
-                'id' => '',
-                'name' => '',
-                'type' => $type,
-                'team_count' => $team_count,
-                'disabled' => '',
-                'style' => 'style="display: none;"'
-            )
-        ));
-        echo $tpl->show('form');
-        return false;
+        throw $e;
     }
 }
 
-function tournament_edit($id, $name)
+function cs_admin_tournament($id)
 {
-    global $plugin, $mysql;
-
-    $id = intval($id);
-    if (!empty($name))
-    {
-        $name = db_squote($name);
-        $time = time();
-        $mysql->query("UPDATE ".prefix."_cs_tournament SET `name` = {$name}, `timestamp` = {$time} WHERE `id` = {$id}");
-        @unlink(get_plugcache_dir($plugin) . "tournaments.txt");
-        return true;
+    $row = cs_find_tournament($id);
+    if (!$row) {
+        throw new RuntimeException('Соревнование не найдено.');
     }
-    else
-    {
-        global $tpl;
-
-	$row = array_shift($mysql->select("SELECT * FROM ".prefix."_cs_tournament WHERE `id` = {$id}"));
-
-        $type = '';
-        $i = 0;
-        foreach (array('Групповая стадия', 'Single elimination', 'Double elimination') as $value)
-        {
-            if ($row['type'] == $i)
-            {
-                $type .= "<option value=\"{$i}\" selected>{$value}</option>";
-            }
-            else
-            {
-                $type .= "<option value=\"{$i}\">{$value}</option>";
-            }
-            $i++;
-        }
-
-        $team_count = '';
-        $i = 1;
-        foreach (array(4, 8, 16,32) as $value)
-        {
-            if ($row['team_count'] == $i)
-            {
-                $team_count .= "<option value=\"{$i}\" selected>{$value}</option>";
-            }
-            else
-            {
-                $team_count .= "<option value=\"{$i}\">{$value}</option>";
-            }
-            $i++;
-        }
-
-        $tpath = extras_dir . "/{$plugin}/tpl/admin/tournament/";
-        $tpl->template('form', $tpath);
-        $tpl->vars('form', array(
-            'vars' => array(
-                'plugin' => $plugin,
-                'action' => 'tournament_edit',
-                'id' => $row['id'],
-                'name' => $row['name'],
-                'type' => $type,
-                'team_count' => $team_count,
-                'disabled' => 'disabled',
-                'style' => ($row['type'] == 0) ? 'style="display: none;"' : ''
-            )
-        ));
-        echo $tpl->show('form');
-        return false;
-    }
+    return $row;
 }
 
-function tournament_delete($id)
+function cs_admin_group_tournament($id)
 {
-    global $plugin, $mysql;
-
-    if (is_array($id))
-    {
-        foreach ($id as $v)
-        {
-            $v = intval($v);
-            $mysql->query("DELETE FROM ".prefix."_cs_tournament WHERE `id` = {$v}");
-        }
+    $tournament = cs_admin_tournament($id);
+    if ((int)$tournament['type'] !== 0) {
+        throw new RuntimeException('Команды и матчи доступны только для группового этапа.');
     }
-    else
-    {
-        $id = intval($id);
-        $mysql->query("DELETE FROM ".prefix."_cs_tournament WHERE `id` = {$id}");
-    }
-    @unlink(get_plugcache_dir($plugin) . "tournaments.txt");
+    return $tournament;
 }
 
-// ===================================================================
-// END: ** TOURNAMENT FUNCTIONS **
-// ===================================================================
-
-// ===================================================================
-// BEGIN: ** GAME FUNCTIONS **
-// ===================================================================
-
-function game_list($tid)
+function cs_admin_team($tid, $id)
 {
-    global $mysql, $plugin, $tpl;
-
-    $row = array_shift($mysql->select("SELECT * FROM ".prefix."_cs_tournament WHERE `id` = {$tid}"));
-
-    $tpath = extras_dir . "/{$plugin}/tpl/admin/game/";
-
-    if ($row['type'] == 0)
-    {
-        $games = array();
-        $score_length = array(0);
-        $tid = intval($tid);
-        foreach ($mysql->select("SELECT *, g.id AS gid, t1.name AS team1_name, t2.name AS team2_name, t1.flag AS team1_flag, t2.flag AS team2_flag FROM ".prefix."_cs_game g LEFT JOIN ".prefix."_cs_team t1 ON g.team1_id = t1.id LEFT JOIN ".prefix."_cs_team t2 ON g.team2_id = t2.id WHERE g.tid = {$tid} AND t1.group = t2.group") as $row)
-        {
-            if (empty($games[$row['group']]))
-            {
-                $games[$row['group']] = array();
-            }
-            $score_length[] = max(strlen($row['team1_score']), strlen($row['team2_score']));
-            $games[$row['group']][] = array(
-                'id' => $row['gid'],
-                'map' => $row['map'],
-                'team1_name' => $row['team1_name'],
-                'team2_name' => $row['team2_name'],
-                'team1_flag' => $row['team1_flag'],
-                'team2_flag' => $row['team2_flag'],
-                'team1_score' => $row['team1_score'],
-                'team2_score' => $row['team2_score']
-            );
-        }
-        $score_length = max($score_length);
-        $groups = array_unique(array_keys($games));
-        sort($groups);
-
-        $entries = '';
-        foreach ($groups as $group)
-        {
-            $group_entries = '';
-            foreach ($games[$group] as $game)
-            {
-                $tpl->template('table_group_entry', $tpath);
-                $tpl->vars('table_group_entry', array(
-                    'vars' => array(
-                        'plugin' => $plugin,
-                        'tid' => $tid,
-                        'id' => $game['id'],
-                        'map' => $game['map'],
-                        'team1_name' => $game['team1_name'],
-                        'team2_name' => $game['team2_name'],
-                        'team1_flag' => $game['team1_flag'],
-                        'team2_flag' => $game['team2_flag'],
-                        'team1_score' => sprintf("%0{$score_length}d", $game['team1_score']),
-                        'team2_score' => sprintf("%0{$score_length}d", $game['team2_score'])
-                    )
-                ));
-                $group_entries .= $tpl->show('table_group_entry');
-            }
-            $tpl->template('table_group', $tpath);
-            $tpl->vars('table_group', array(
-                'vars' => array(
-                    'plugin' => $plugin,
-                    'group' => $group,
-                    'entries' => $group_entries
-                )
-            ));
-            $entries .= $tpl->show('table_group');
-        }
-        $submit = 'Добавить';
+    $rows = cs_select('SELECT * FROM ' . prefix . '_cs_team WHERE tid=' . $tid . ' AND id=' . $id . ' LIMIT 1');
+    if (!$rows) {
+        throw new RuntimeException('Команда не найдена в этом соревновании.');
     }
-    else
-    {
-        $tpl->template('wysiwyg', $tpath);
-        $tpl->vars('wysiwyg', array(
-            'vars' => array(
-                'plugin' => $plugin,
-                'text' => cacheRetrieveFile("tournament_{$tid}.txt", time(), $plugin)
-            )
-        ));
-        $entries .= $tpl->show('wysiwyg');
-        $submit = 'Отправить';
-    }
-
-    $tpl->template('table', $tpath);
-    $tpl->vars('table', array(
-        'vars' => array(
-            'plugin' => $plugin,
-            'tid' => $tid,
-            'entries' => $entries,
-            'submit' => $submit
-        )
-    ));
-    echo $tpl->show('table');
+    return $rows[0];
 }
 
-function game_add($tid, $map, $team, $score)
+function cs_admin_game($tid, $id)
 {
-    global $plugin, $mysql, $tpl;
-
-    $tid = intval($tid);
-    $row = array_shift($mysql->select("SELECT * FROM ".prefix."_cs_tournament WHERE `id` = {$tid}"));
-
-    $tpath = extras_dir . "/{$plugin}/tpl/admin/game/";
-
-    if ($row['type'] == 0)
-    {
-        if (!empty($tid) && !empty($map) && is_array($team) && !empty($team[0]) && !empty($team[1]) && is_array($score))
-        {
-            $map = db_squote($map);
-            $team1 = intval($team[0]);
-            $team2 = intval($team[1]);
-            if ($team1 == $team2)
-            {
-    	        echo "<div class=\"msgi\"><img src=\"" . skins_url . "/images/info.gif\" hspace=\"10\" />Информация: Команда не может играть против самой себя</div>";
-    	        return false;
-            }
-            $score1 = intval($score[0]);
-            $score2 = intval($score[1]);
-            $row = $mysql->select("SELECT * FROM ".prefix."_cs_team t1 LEFT JOIN ".prefix."_cs_team t2 ON t1.group = t2.group WHERE t1.id = {$team1} AND t2.id = {$team2}");
-            if (empty($row))
-            {
-    	        echo "<div class=\"msgi\"><img src=\"" . skins_url . "/images/info.gif\" hspace=\"10\" />Информация: Команды не принадлежат одной группе</div>";
-    	        return false;
-            }
-            $mysql->query("INSERT INTO ".prefix."_cs_game (`tid`, `map`, `team1_id`, `team2_id`, `team1_score`, `team2_score`) values ({$tid}, {$map}, {$team1}, {$team2}, {$score1}, {$score2})");
-            @unlink(get_plugcache_dir($plugin) . "tournament_{$tid}.txt");
-            return true;
-        
-        }
-        else
-        {
-            $tpl->template('form', $tpath);
-
-            $teams = team_get($tid);
-            $groups = array_unique(array_keys($teams));
-            sort($groups);
-
-            $team1 = '';
-            foreach ($groups as $group)
-            {
-                $team1 .= "<option value=\"\" disabled>Группа {$group}</option>";
-                foreach ($teams[$group] as $team)
-                {
-                    $team1 .= "<option value=\"{$team['id']}\">&nbsp;&nbsp;{$team['name']}</option>";
-                }
-            }
-
-            $tpl->vars('form', array(
-                'vars' => array(
-                    'plugin' => $plugin,
-                    'action' => 'game_add',
-                    'tid' => $tid,
-                    'id' => '',
-                    'map' => '',
-                    'team1' => $team1,
-                    'team2' => $team1,
-                    'score1' => '',
-                    'score2' => ''
-                )
-            ));
-            echo $tpl->show('form');
-            return false;
-        }
+    $rows = cs_select('SELECT * FROM ' . prefix . '_cs_game WHERE tid=' . $tid . ' AND id=' . $id . ' LIMIT 1');
+    if (!$rows) {
+        throw new RuntimeException('Матч не найден в этом соревновании.');
     }
-    else
-    {
-        if (!empty($team))
-        {
-            cacheStoreFile("tournament_{$tid}.txt", $team, $plugin);
-            return true;
-        }
-    }
+    return $rows[0];
 }
 
-function game_edit($tid, $id, $map, $team, $score)
+function cs_admin_post($data)
 {
-    global $plugin, $mysql;
-
-    $tid = intval($tid);
-    $id = intval($id);
-    if (!empty($tid) && !empty($id) && !empty($map) && is_array($team) && !empty($team[0]) && !empty($team[1]) && is_array($score))
-    {
-        $map = db_squote($map);
-        $team1 = intval($team[0]);
-        $team2 = intval($team[1]);
-        if ($team1 == $team2)
-        {
-    	    echo "<div class=\"msgi\"><img src=\"" . skins_url . "/images/info.gif\" hspace=\"10\" />Информация: Команда не может играть против самой себя</div>";
-    	    return false;
+    $action = $data['operation'] ?? '';
+    $id = isset($data['id']) && $data['id'] !== '' ? cs_admin_number($data['id']) : 0;
+    $tid = isset($data['tid']) && $data['tid'] !== '' ? cs_admin_number($data['tid']) : 0;
+    $base = '?mod=extra-config&plugin=cs_emulation';
+    if ($action === 'upgrade') {
+        $schema = cs_schema();
+        if (!cs_bracket_table_exists() && !fixdb_plugin_install('cs_emulation', [end($schema)], 'install', true)) {
+            throw new RuntimeException('Не удалось создать таблицу сеток.');
         }
-        $score1 = intval($score[0]);
-        $score2 = intval($score[1]);
-        $row = $mysql->select("SELECT * FROM ".prefix."_cs_team t1 LEFT JOIN ".prefix."_cs_team t2 ON t1.group = t2.group WHERE t1.id = {$team1} AND t2.id = {$team2}");
-        if (empty($row))
-        {
-    	    echo "<div class=\"msgi\"><img src=\"" . skins_url . "/images/info.gif\" hspace=\"10\" />Информация: Команды не принадлежат одной группе</div>";
-    	    return false;
-        }
-        $mysql->query("UPDATE ".prefix."_cs_game SET `tid` = {$tid}, `map` = {$map}, `team1_id` = {$team1}, `team2_id` = {$team2}, `team1_score` = {$score1}, `team2_score` = {$score2} WHERE `id` = {$id}");
-        @unlink(get_plugcache_dir($plugin) . "tournament_{$tid}.txt");
-        return true;
-        
-    }
-    else
-    {
-        global $tpl;
-
-        $tpath = extras_dir . "/{$plugin}/tpl/admin/game/";
-        $tpl->template('form', $tpath);
-
-        $row = array_shift($mysql->select("SELECT * FROM ".prefix."_cs_game WHERE `id` = {$id}"));
-
-        $teams = team_get($tid);
-        $groups = array_unique(array_keys($teams));
-        sort($groups);
-
-        $team1 = '';
-        $team2 = '';
-        foreach ($groups as $group)
-        {
-            $team1 .= "<option value=\"\" disabled>Группа {$group}</option>";
-            $team2 .= "<option value=\"\" disabled>Группа {$group}</option>";
-            foreach ($teams[$group] as $team)
-            {
-                $selected = '';
-                if ($team['id'] == $row['team1_id'])
-                {
-                    $selected = 'selected';
-                }
-                $team1 .= "<option {$selected} value=\"{$team['id']}\">&nbsp;&nbsp;{$team['name']}</option>";
-
-                $selected = '';
-                if ($team['id'] == $row['team2_id'])
-                {
-                    $selected = 'selected';
-                }
-                $team2 .= "<option {$selected} value=\"{$team['id']}\">&nbsp;&nbsp;{$team['name']}</option>";
-            }
-        }
-
-        $tpl->vars('form', array(
-            'vars' => array(
-                'plugin' => $plugin,
-                'action' => 'game_edit',
-                'tid' => $tid,
-                'id' => $id,
-                'map' => $row['map'],
-                'team1' => $team1,
-                'team2' => $team2,
-                'score1' => $row['team1_score'],
-                'score2' => $row['team2_score']
-            )
-        ));
-        echo $tpl->show('form');
-        return false;
-    }
-}
-
-function game_delete($tid, $id)
-{
-    global $plugin, $mysql;
-
-    $tid = intval($tid);
-    $id = intval($id);
-    $mysql->query("DELETE FROM ".prefix."_cs_game WHERE `id` = {$id}");
-    @unlink(get_plugcache_dir($plugin) . "tournament_{$tid}.txt");
-}
-
-// ===================================================================
-// END: ** GAME FUNCTIONS **
-// ===================================================================
-
-// ===================================================================
-// BEGIN: ** TEAM FUNCTIONS **
-// ===================================================================
-
-function team_get($tid)
-{
-    global $mysql;
-
-    $teams = array();
-    foreach ($mysql->select("SELECT * FROM ".prefix."_cs_team WHERE `tid` = {$tid} ORDER by `name` ASC") as $row)
-    {
-        if (empty($teams[$row['group']]))
-        {
-            $teams[$row['group']] = array();
-        }
-        $teams[$row['group']][] = array(
-            'id' => $row['id'],
-            'date' => $row['timestamp'],
-            'name' => $row['name'],
-            'flag' => $row['flag']
-        );
-    }
-    return $teams;
-}
-
-function team_list($tid)
-{
-    global $mysql, $plugin, $tpl;
-
-    $tid = intval($tid);
-
-    $tpath = extras_dir . "/{$plugin}/tpl/admin/team/";
-
-    $row = array_shift($mysql->select("SELECT * FROM ".prefix."_cs_tournament WHERE `id` = {$tid}"));
-    if ($row['type'] == 1 || $row['type'] == 2)
-    {
-        $type = array('Групповая стадия', 'Single elimination', 'Double elimination');
-        $tpl->template('disabled', $tpath);
-        $tpl->vars('disabled', array(
-            'vars' => array(
-                'type' => $type[$row['type']]
-            )
-        ));
-        echo $tpl->show('disabled');
-        return;
-    }
-
-    $teams = team_get($tid);
-    $groups = array_unique(array_keys($teams));
-    sort($groups);
-
-    $entries = '';
-    foreach ($groups as $group)
-    {
-        $group_entries = '';
-        foreach ($teams[$group] as $team)
-        {
-            $tpl->template('table_group_entry', $tpath);
-            $tpl->vars('table_group_entry', array(
-                'vars' => array(
-                    'plugin' => $plugin,
-                    'tid' => $tid,
-                    'id' => $team['id'],
-                    'date' => date('d.m.Y // H:i', $team['date']),
-                    'name' => $team['name'],
-                    'group' => $group,
-                    'flag' => $team['flag']
-                )
-            ));
-            $group_entries .= $tpl->show('table_group_entry');
-        }
-        $tpl->template('table_group', $tpath);
-        $tpl->vars('table_group', array(
-            'vars' => array(
-                'plugin' => $plugin,
-                'group' => $group,
-                'entries' => $group_entries
-            )
-        ));
-        $entries .= $tpl->show('table_group');
-    }
-
-    $tpl->template('table', $tpath);
-    $tpl->vars('table', array(
-        'vars' => array(
-            'plugin' => $plugin,
-            'tid' => $tid,
-            'entries' => $entries
-        )
-    ));
-    echo $tpl->show('table');
-}
-
-function team_add($tid, $name, $group, $flag)
-{
-    global $plugin, $mysql;
-
-    $tid = intval($tid);
-    if (!empty($tid) && !empty($name) && !empty($group) && strlen($group) == 1 && ord($group) >= 65 && ord($group) <= 90 && !empty($flag))
-    {
-        $name = db_squote($name);
-        $group = db_squote($group);
-        $flag = db_squote($flag);
-        $row = $mysql->select("SELECT * FROM ".prefix."_cs_team WHERE `tid` = {$tid} AND `name` = {$name}");
-        if (!empty($row))
-        {
-    	    echo "<div class=\"msgi\"><img src=\"" . skins_url . "/images/info.gif\" hspace=\"10\" />Информация: Команда с названием {$name} в этом соревновании уже существует</div>";
-    	    return false;
-        }
-        $time = time();
-        $mysql->query("INSERT INTO ".prefix."_cs_team (`tid`, `name`, `group`, `timestamp`, `flag`) values ({$tid}, {$name}, {$group}, {$time}, {$flag})");
-        @unlink(get_plugcache_dir($plugin) . "tournament_{$tid}.txt");
-        return true;
-        
-    }
-    else
-    {
-        global $tpl;
-
-        $tpath = extras_dir . "/{$plugin}/tpl/admin/team/";
-        $tpl->template('form', $tpath);
-
-        $groups = '';
-        for ($i = 0; $i < 26; $i++)
-        {
-            $group = chr(65 + $i);
-            $groups .= "<option value=\"{$group}\">{$group}</option>";
-        }
-
-        $flags = '';
-        $dh = opendir(extras_dir . "/{$plugin}/flag/");
-        while (($file = readdir($dh)) !== false)
-        {
-            if ($file == '.' || $file == '..' || $file == 'Thumbs.db')
-            {
+        $missing = [];
+        foreach (cs_select('SELECT id FROM ' . prefix . '_cs_tournament WHERE type IN (1, 2)') as $row) {
+            $existing = cs_select('SELECT tid FROM ' . prefix . '_cs_bracket WHERE tid=' . (int)$row['id']);
+            if ($existing) {
                 continue;
             }
-            $file = explode('.', $file);
-            array_pop($file);
-            $file = implode('.', $file);
-            $selected = '';
-            if ($file == 'ru')
-            {
-                $selected = 'selected';
+            $html = cs_legacy_bracket($row['id']);
+            if ($html === null) {
+                $missing[] = (int)$row['id'];
+            } else {
+                cs_save_bracket($row['id'], $html, true);
             }
-            $flags .= "<option {$selected} value=\"{$file}\">{$file}</option>";
         }
-        closedir($dh);
+        $_SESSION['cs_emulation_notice'] = $missing
+            ? 'Таблица обновлена. Кеш сеток не найден для ID: ' . implode(', ', $missing) . '. Восстановите их из резервной копии.'
+            : 'Обновление таблицы и перенос найденных сеток завершены.';
+        return $base;
+    }
+    if ($action === 'tournament_save') {
+        $name = cs_admin_text($data['name'] ?? null, 255);
+        $quoted = db_squote($name);
+        $duplicates = cs_select('SELECT id FROM ' . prefix . '_cs_tournament WHERE name=' . $quoted . ' AND id<>' . $id);
+        if ($duplicates) {
+            throw new RuntimeException('Соревнование с таким названием уже существует.');
+        }
+        if ($id) {
+            cs_admin_tournament($id);
+            cs_query('UPDATE ' . prefix . '_cs_tournament SET name=' . $quoted . ', `timestamp`=' . time() . ' WHERE id=' . $id);
+        } else {
+            $type = cs_admin_number($data['type'] ?? null, 0, 2);
+            $count = $type === 0 ? 0 : cs_admin_number($data['team_count'] ?? null, 1, 4);
+            if ($type !== 0 && !cs_bracket_table_exists()) {
+                throw new RuntimeException('Перед созданием плей-офф выполните обновление плагина.');
+            }
+            $initial = $type === 0 ? null : cs_default_bracket(['type' => $type, 'team_count' => $count]);
+            cs_admin_transaction(static function () use ($quoted, $type, $count, $initial) {
+                global $mysql;
+                cs_query('INSERT INTO ' . prefix . '_cs_tournament (name, type, team_count, `timestamp`) VALUES ('
+                    . $quoted . ', ' . $type . ', ' . $count . ', ' . time() . ')');
+                if ($initial !== null) {
+                    $newId = (int)$mysql->lastid();
+                    if ($newId < 1) {
+                        throw new RuntimeException('Не удалось получить ID нового соревнования.');
+                    }
+                    cs_save_bracket($newId, $initial);
+                }
+            });
+        }
+        return $base;
+    }
+    if ($action === 'tournament_delete') {
+        cs_admin_tournament($id);
+        cs_admin_transaction(static function () use ($id) {
+            cs_query('DELETE FROM ' . prefix . '_cs_game WHERE tid=' . $id);
+            cs_query('DELETE FROM ' . prefix . '_cs_team WHERE tid=' . $id);
+            if (cs_bracket_table_exists()) {
+                cs_query('DELETE FROM ' . prefix . '_cs_bracket WHERE tid=' . $id);
+            }
+            cs_query('DELETE FROM ' . prefix . '_cs_tournament WHERE id=' . $id);
+        });
+        return $base;
+    }
+    $tournament = cs_admin_tournament($tid);
+    $target = $base . '&view=tournament&tid=' . $tid;
+    if ($action === 'bracket_save') {
+        if ((int)$tournament['type'] === 0 || !cs_bracket_table_exists()) {
+            throw new RuntimeException('Сначала выполните обновление плагина для сохранения сеток.');
+        }
+        $html = $data['html'] ?? null;
+        if (!is_string($html) || strlen($html) > 60000) {
+            throw new RuntimeException('Сетка должна быть строкой не более 60000 байт.');
+        }
+        cs_save_bracket($tid, $html);
+        return $target;
+    }
+    cs_admin_group_tournament($tid);
+    if ($action === 'team_save') {
+        $name = cs_admin_text($data['name'] ?? null, 255);
+        $group = $data['group'] ?? '';
+        $flag = $data['flag'] ?? '';
+        if (!is_string($group) || !preg_match('/^[A-Z]$/D', $group)
+            || !is_string($flag) || !preg_match('/^[a-z]{2}$/D', $flag) || !is_file(__DIR__ . '/flag/' . $flag . '.gif')) {
+            throw new RuntimeException('Выберите допустимые группу и флаг.');
+        }
+        $quoted = db_squote($name);
+        if (cs_select('SELECT id FROM ' . prefix . '_cs_team WHERE tid=' . $tid . ' AND name=' . $quoted . ' AND id<>' . $id)) {
+            throw new RuntimeException('Команда с таким названием уже существует.');
+        }
+        $values = 'name=' . $quoted . ', `group`=' . db_squote($group) . ', flag=' . db_squote($flag) . ', `timestamp`=' . time();
+        if ($id) {
+            $team = cs_admin_team($tid, $id);
+            if ($team['group'] !== $group && cs_select('SELECT id FROM ' . prefix . '_cs_game WHERE tid=' . $tid . ' AND (team1_id=' . $id . ' OR team2_id=' . $id . ')')) {
+                throw new RuntimeException('Нельзя изменить группу команды с матчами. Сначала удалите её матчи.');
+            }
+            cs_query('UPDATE ' . prefix . '_cs_team SET ' . $values . ' WHERE tid=' . $tid . ' AND id=' . $id);
+        } else {
+            cs_query('INSERT INTO ' . prefix . '_cs_team (tid, name, `group`, flag, `timestamp`) VALUES ('
+                . $tid . ', ' . $quoted . ', ' . db_squote($group) . ', ' . db_squote($flag) . ', ' . time() . ')');
+        }
+    } elseif ($action === 'team_delete') {
+        cs_admin_team($tid, $id);
+        cs_admin_transaction(static function () use ($tid, $id) {
+            cs_query('DELETE FROM ' . prefix . '_cs_game WHERE tid=' . $tid . ' AND (team1_id=' . $id . ' OR team2_id=' . $id . ')');
+            cs_query('DELETE FROM ' . prefix . '_cs_team WHERE tid=' . $tid . ' AND id=' . $id);
+        });
+    } elseif ($action === 'game_save') {
+        $name = cs_admin_text($data['map'] ?? null, 255);
+        $team1 = cs_admin_number($data['team1'] ?? null);
+        $team2 = cs_admin_number($data['team2'] ?? null);
+        $score1 = cs_admin_number($data['score1'] ?? null, 0);
+        $score2 = cs_admin_number($data['score2'] ?? null, 0);
+        if ($team1 === $team2 || cs_admin_team($tid, $team1)['group'] !== cs_admin_team($tid, $team2)['group']) {
+            throw new RuntimeException('Выберите разные команды одной группы.');
+        }
+        $values = 'map=' . db_squote($name) . ', team1_id=' . $team1 . ', team2_id=' . $team2
+            . ', team1_score=' . $score1 . ', team2_score=' . $score2;
+        if ($id) {
+            cs_admin_game($tid, $id);
+            cs_query('UPDATE ' . prefix . '_cs_game SET ' . $values . ' WHERE tid=' . $tid . ' AND id=' . $id);
+        } else {
+            cs_query('INSERT INTO ' . prefix . '_cs_game (tid, map, team1_id, team2_id, team1_score, team2_score) VALUES ('
+                . $tid . ', ' . db_squote($name) . ', ' . $team1 . ', ' . $team2 . ', ' . $score1 . ', ' . $score2 . ')');
+        }
+    } elseif ($action === 'game_delete') {
+        cs_admin_game($tid, $id);
+        cs_query('DELETE FROM ' . prefix . '_cs_game WHERE tid=' . $tid . ' AND id=' . $id);
+    } else {
+        throw new RuntimeException('Неизвестное действие.');
+    }
+    return $target;
+}
 
-        $tpl->vars('form', array(
-            'vars' => array(
-                'plugin' => $plugin,
-                'action' => 'team_add',
-                'tid' => $tid,
-                'id' => '',
-                'name' => '',
-                'groups' => $groups,
-                'flags' => $flags
-            )
-        ));
-        echo $tpl->show('form');
-        return false;
+$error = '';
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    try {
+        if (!isset($_POST['token']) || !is_string($_POST['token'])
+            || !hash_equals((string)genUToken('admin.extra-config'), $_POST['token'])) {
+            throw new RuntimeException('Недействительный токен запроса. Обновите страницу.');
+        }
+        $target = cs_admin_post($_POST);
+        header('Location: ' . $target);
+        exit;
+    } catch (RuntimeException $exception) {
+        http_response_code(400);
+        $error = $exception->getMessage();
     }
 }
 
-function team_edit($tid, $id, $name, $group, $flag)
-{
-    global $plugin, $mysql;
-
-    $tid = intval($tid);
-    $id = intval($id);
-    if (!empty($tid) && !empty($name) && !empty($group) && !empty($flag))
-    {
-        $name = db_squote($name);
-        $group = db_squote($group);
-        $flag = db_squote($flag);
-        $row = $mysql->select("SELECT * FROM ".prefix."_cs_team WHERE `tid` = {$tid} AND `name` = {$name}");
-        if (!empty($row))
-        {
-    	    echo "<div class=\"msgi\"><img src=\"" . skins_url . "/images/info.gif\" hspace=\"10\" />Информация: Команда с названием {$name} в этом соревновании уже существует</div>";
-    	    return false;
+$view = is_string($_GET['view'] ?? null) ? $_GET['view'] : 'list';
+$tid = filter_var($_GET['tid'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+$id = filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+$data = [
+    'view' => $view, 'error' => $error, 'token' => genUToken('admin.extra-config'),
+    'notice' => $_SESSION['cs_emulation_notice'] ?? '', 'base' => '?mod=extra-config&plugin=cs_emulation',
+    'has_bracket_table' => cs_bracket_table_exists(), 'tid' => $tid, 'id' => $id,
+];
+unset($_SESSION['cs_emulation_notice']);
+try {
+    if ($view === 'list') {
+        $data['tournaments'] = cs_select('SELECT * FROM ' . prefix . '_cs_tournament ORDER BY `timestamp` DESC, id DESC');
+    } elseif ($view === 'tournament_form') {
+        $data['item'] = $id ? cs_admin_tournament($id) : null;
+    } elseif (in_array($view, ['tournament', 'team_form', 'game_form'], true)) {
+        $data['tournament'] = cs_admin_tournament($tid);
+        if ((int)$data['tournament']['type'] === 0) {
+            $data['teams'] = cs_select('SELECT * FROM ' . prefix . '_cs_team WHERE tid=' . $tid . ' ORDER BY `group`, name');
+            $data['games'] = cs_select('SELECT g.*, t1.name AS name1, t2.name AS name2 FROM ' . prefix . '_cs_game g'
+                . ' INNER JOIN ' . prefix . '_cs_team t1 ON t1.id=g.team1_id AND t1.tid=g.tid'
+                . ' INNER JOIN ' . prefix . '_cs_team t2 ON t2.id=g.team2_id AND t2.tid=g.tid'
+                . ' WHERE g.tid=' . $tid . ' ORDER BY g.id');
+            if ($view === 'team_form') {
+                $data['item'] = $id ? cs_admin_team($tid, $id) : null;
+                $flags = glob(__DIR__ . '/flag/[a-z][a-z].gif');
+                if ($flags === false) {
+                    throw new RuntimeException('Не удалось прочитать список флагов.');
+                }
+                $data['flags'] = array_map(static function ($file) { return basename($file, '.gif'); }, $flags);
+            } elseif ($view === 'game_form') {
+                $data['item'] = $id ? cs_admin_game($tid, $id) : null;
+            }
+        } elseif ($view === 'tournament') {
+            $data['bracket'] = cs_get_bracket($data['tournament']);
+        } else {
+            throw new RuntimeException('Этот раздел доступен только для группового этапа.');
         }
-        $time = time();
-        $mysql->query("UPDATE ".prefix."_cs_team SET `tid` = {$tid}, `name` = {$name}, `group` = {$group}, `timestamp` = {$time}, `flag` = {$flag} WHERE `id` = {$id}");
-        @unlink(get_plugcache_dir($plugin) . "tournament_{$tid}.txt");
-        return true;
-        
+    } else {
+        throw new RuntimeException('Неизвестный раздел.');
     }
-    else
-    {
-        global $tpl;
-
-        $tpath = extras_dir . "/{$plugin}/tpl/admin/team/";
-        $tpl->template('form', $tpath);
-
-        $row = array_shift($mysql->select("SELECT * FROM ".prefix."_cs_team WHERE `id` = {$id}"));
-
-        $groups = '';
-        for ($i = 0; $i < 26; $i++)
-        {
-            $group = chr(65 + $i);
-            $selected = '';
-            if ($row['group'] == $group)
-            {
-                $selected = 'selected';
-            }
-            $groups .= "<option {$selected} value=\"{$group}\">{$group}</option>";
-        }
-
-        $flags = '';
-        $dh = opendir(extras_dir . "/{$plugin}/flag/");
-        while (($file = readdir($dh)) !== false)
-        {
-            if ($file == '.' || $file == '..' || $file == 'Thumbs.db')
-            {
-                continue;
-            }
-            $file = explode('.', $file);
-            array_pop($file);
-            $file = implode('.', $file);
-            $selected = '';
-            if ($row['flag'] == $file)
-            {
-                $selected = 'selected';
-            }
-            $flags .= "<option {$selected} value=\"{$file}\">{$file}</option>";
-        }
-        closedir($dh);
-
-        $tpl->vars('form', array(
-            'vars' => array(
-                'plugin' => $plugin,
-                'action' => 'team_edit',
-                'tid' => $tid,
-                'id' => $row['id'],
-                'name' => $row['name'],
-                'groups' => $groups,
-                'flags' => $flags
-            )
-        ));
-        echo $tpl->show('form');
-        return false;
-    }
+} catch (RuntimeException $exception) {
+    http_response_code(400);
+    $data['error'] = $exception->getMessage();
+    $data['view'] = 'error';
 }
-
-function team_delete($tid, $id)
-{
-    global $plugin, $mysql;
-
-    $tid = intval($tid);
-    if (is_array($id))
-    {
-        foreach ($id as $v)
-        {
-            $v = intval($v);
-            $mysql->query("DELETE FROM ".prefix."_cs_team WHERE `id` = {$v}");
-        }
-    }
-    else
-    {
-        $id = intval($id);
-        $mysql->query("DELETE FROM ".prefix."_cs_team WHERE `id` = {$id}");
-    }
-    @unlink(get_plugcache_dir($plugin) . "tournament_{$tid}.txt");
-}
-
-// ===================================================================
-// END: ** TEAM FUNCTIONS **
-// ===================================================================
-
-?>
+echo $twig->loadTemplate(__DIR__ . '/tpl/admin/main.tpl')->render($data);

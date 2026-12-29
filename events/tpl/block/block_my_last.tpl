@@ -24,8 +24,8 @@ $("#pagination_my_last").jPages({
 		{% for entry in entries %}
 		<li>
 			<div class="my_event_item">
-				<a href="{{entry.fulllink}}" class="event_name">{{entry.announce_name}}</a>
-				<a href="{{entry.editlink}}">Редактировать</a>|<a href="{{entry.unpublishlink}}">Снять с публикации</a>
+				<a href="{{entry.fulllink|e}}" class="event_name">{{entry.announce_name|e}}</a>
+				<a href="{{entry.editlink|e}}">Редактировать</a>|<a href="{{entry.unpublishlink|e}}">Снять с публикации</a>|<a href="{{entry.dellink|e}}">Удалить</a>
 			</div>
 		</li>
 		{% endfor %}
